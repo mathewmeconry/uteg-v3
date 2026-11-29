@@ -459,19 +459,9 @@ describe('changes from elsewhere', () => {
         rounds: [],
       }),
     );
-    expect(screen.getByText(/Abteilung 1 wurde gestoppt/)).toBeVisible();
     expect(localStorage.getItem(`grades:${LINK}`)).toContain('9.1');
     show(data);
     expect(input()).toHaveValue('9.1');
-  });
-
-  it('says nothing about a stop any more when the division runs again', () => {
-    const data = createData([createSlot('Anna')]);
-    const none = { divisions: [], divisionIds: [], rounds: [] };
-    setup(data);
-    show(createData([], { status: 'WAITING', currentRound: null, ...none }));
-    show(data);
-    expect(screen.queryByText(/wurde gestoppt/)).toBeNull();
   });
 
   it('asks about a conflict in a round that is already confirmed', async () => {
@@ -517,15 +507,20 @@ describe('changes from elsewhere', () => {
     expect(heading()).toBe('Bea Frei');
   });
 
-  it('drops the notices when it is finished', () => {
-    const [anna, bea] = ['Anna', 'Bea'].map((id) => createSlot(id, { grade: grade(9500) }));
-    setup(createData([anna, bea]));
-    show(createData([anna, { ...bea, withdrawn: true }]));
-    expect(screen.getByText('Bea Frei wurde abgemeldet.')).toBeVisible();
-    show(createData([], { status: 'FINISHED', currentRound: null, rounds: [] }));
-    expect(screen.getByText('Fertig')).toBeVisible();
-    expect(screen.queryByText('Bea Frei wurde abgemeldet.')).toBeNull();
-  });
+  it.each(['WAITING', 'FINISHED'] as const)(
+    'drops the notices without a round to judge (%s)',
+    (status) => {
+      const [anna, bea] = ['Anna', 'Bea'].map((id) => createSlot(id, { grade: grade(9500) }));
+      const data = createData([anna, bea]);
+      setup(data);
+      show(createData([anna, { ...bea, withdrawn: true }]));
+      expect(screen.getByText('Bea Frei wurde abgemeldet.')).toBeVisible();
+      show(createData([], { status, currentRound: null, divisionIds: [], rounds: [] }));
+      expect(screen.queryByRole('button', { name: /Meldung schliessen/ })).toBeNull();
+      show(data);
+      expect(screen.queryByText('Bea Frei wurde abgemeldet.')).toBeNull();
+    },
+  );
 });
 
 describe('the end of a round', () => {

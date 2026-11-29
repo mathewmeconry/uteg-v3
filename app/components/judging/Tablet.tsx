@@ -54,7 +54,11 @@ export function Tablet({
   if (changes.data !== data) {
     setChanges({
       data,
-      notices: mergeNotices(changes.notices, getNotices(changes.data, data), data),
+      // Without a round to judge they no longer matter, also not when the next division starts.
+      notices:
+        data.currentRound === null
+          ? []
+          : mergeNotices(changes.notices, getNotices(changes.data, data), data),
       hasEnded: data.status === 'WAITING' && (changes.hasEnded || hasJustEnded(changes.data, data)),
     });
   }
@@ -161,8 +165,6 @@ export function Tablet({
     const isFinished = data.status === 'FINISHED' || changes.hasEnded;
     return (
       <div className="@container mx-auto grid max-w-4xl grid-cols-1 gap-4">
-        {/* Changes to rounds that are over no longer matter. */}
-        {!isFinished && notices}
         {pastForm}
         <div role="status" className="text-xl wrap-anywhere">
           {isFinished ? (
