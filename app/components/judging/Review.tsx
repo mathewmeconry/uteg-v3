@@ -1,7 +1,7 @@
 import { CheckIcon, LoaderCircleIcon, PencilIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { SaveState, Warning } from '~/components/grading/SaveState';
+import { Warning } from '~/components/grading/SaveState';
 import type { GradeDrafts } from '~/components/grading/useGradeDrafts';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
@@ -10,6 +10,7 @@ import { categoryName } from '~/lib/categoryName';
 import { formatEntered } from '~/lib/domain/gradeInput';
 import type { MissingGrade } from '~/lib/errors';
 import { cn } from '~/lib/utils';
+import { gradeIssue } from './gradeIssue';
 import { fullName, type TabletSlot } from './types';
 
 export type Confirmation = {
@@ -22,11 +23,24 @@ export type Confirmation = {
 
 /** The grade that was entered, also when it is not sent yet. */
 function ReviewGrade({ state }: { state: ReturnType<GradeDrafts['get']> }) {
-  const { t } = useTranslation('judging');
+  const { t } = useTranslation(['judging', 'common']);
+  const issue = gradeIssue(state, t);
   const grade = state.isDirty && !state.isConflict ? state.evaluated.grade : state.saved;
-  if (!grade) return <Badge variant="destructive">{t('review.missing')}</Badge>;
+  if (!grade) {
+    return (
+      <Badge variant="destructive" title={issue?.title}>
+        {t('review.missing')}
+      </Badge>
+    );
+  }
   return (
-    <span className={cn('grid text-right', state.isDirty && 'text-destructive')}>
+    <span
+      title={issue?.title}
+      className={cn(
+        'grid text-right',
+        issue && (issue.isError ? 'text-destructive' : 'text-warning-foreground dark:text-warning'),
+      )}
+    >
       <span className="figure text-3xl">{formatEntered(grade.value)}</span>
       {grade.attempts.length > 0 && (
         <span className="text-muted-foreground tabular-nums">
@@ -110,7 +124,6 @@ export function Review({
                 <Badge variant="outline">{t('withdrawn')}</Badge>
               ) : (
                 <>
-                  {state.isDirty && <SaveState state={state} className="text-sm" />}
                   <ReviewGrade state={state} />
                   <PencilIcon aria-hidden className="size-5 shrink-0 text-muted-foreground" />
                 </>

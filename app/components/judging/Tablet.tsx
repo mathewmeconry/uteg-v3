@@ -1,9 +1,9 @@
 import { CircleCheckBigIcon, HourglassIcon } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { categoryName } from '~/lib/categoryName';
 import { useRevalidator } from 'react-router';
-import { isUntouched, useGradeDrafts } from '~/components/grading/useGradeDrafts';
+import { useGradeDrafts } from '~/components/grading/useGradeDrafts';
 import { EmptyState } from '~/components/EmptyState';
 import type { MissingGrade } from '~/lib/errors';
 import { sendGradeRequest } from '~/lib/gradeRequests';
@@ -22,7 +22,6 @@ import { RoundsSheet } from './RoundsSheet';
 import { StarterForm } from './StarterForm';
 import { StarterList } from './StarterList';
 import type { DivisionSummary, TabletRound } from './types';
-import { UnsavedGrades } from './UnsavedGrades';
 
 export type TabletData = Omit<TabletState, 'divisions' | 'rounds'> & {
   divisions: DivisionSummary[];
@@ -45,7 +44,6 @@ export function Tablet({
   const { t } = useTranslation(['judging', 'common']);
   const { revalidate } = useRevalidator();
   const { currentRound, rounds } = data;
-  const allSlots = useMemo(() => rounds.flatMap(({ slots }) => slots), [rounds]);
   const drafts = useGradeDrafts({
     url,
     storageKey: `grades:${linkId}`,
@@ -56,7 +54,11 @@ export function Tablet({
   if (changes.data !== data) {
     setChanges({
       data,
-      notices: mergeNotices(changes.notices, getNotices(changes.data, data), data),
+      // Without a round to judge they no longer matter, also not when the next division starts.
+      notices:
+        data.currentRound === null
+          ? []
+          : mergeNotices(changes.notices, getNotices(changes.data, data), data),
       hasEnded: data.status === 'WAITING' && (changes.hasEnded || hasJustEnded(changes.data, data)),
     });
   }
@@ -93,12 +95,6 @@ export function Tablet({
 
   const past = pastSlots.find(({ entryId }) => entryId === pastEntryId);
   const current = past ?? slots.find(({ entryId }) => entryId === resolved?.view);
-  const unsaved = [...drafts.drafts.values()].filter((draft) => {
-    if (draft.entryId === current?.entryId) return false;
-    // Another tablet may have saved the same grade.
-    const slot = allSlots.find(({ entryId }) => entryId === draft.entryId);
-    return slot ? drafts.get(slot).isDirty : !isUntouched(draft);
-  });
 
   function moveTo(view: string, fromReview = false) {
     setPastEntryId(null);
@@ -150,14 +146,6 @@ export function Tablet({
       }
     />
   );
-  const unsavedGrades = unsaved.length > 0 && (
-    <UnsavedGrades
-      items={unsaved}
-      slots={allSlots}
-      drafts={drafts}
-      onOpen={({ entryId }) => open(entryId)}
-    />
-  );
   const pastForm = past && (
     <StarterForm
       key={past.entryId}
@@ -177,8 +165,6 @@ export function Tablet({
     const isFinished = data.status === 'FINISHED' || changes.hasEnded;
     return (
       <div className="@container mx-auto grid max-w-4xl grid-cols-1 gap-4">
-        {notices}
-        {unsavedGrades}
         {pastForm}
         <div role="status" className="text-xl wrap-anywhere">
           {isFinished ? (
@@ -210,7 +196,6 @@ export function Tablet({
       <div className="grid grid-cols-1 items-start gap-6 @5xl:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="@container grid min-w-0 grid-cols-1 gap-4">
           {notices}
-          {unsavedGrades}
           <div className="flex items-center justify-between gap-2">
             <p className="font-display text-xl @md:text-2xl">
               {t('roundOf', { number: currentRound + 1, total: rounds.length })}
