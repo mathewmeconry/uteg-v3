@@ -11,6 +11,7 @@ import {
   resetAllTokens,
   resetToken,
   resolveAccess,
+  setDisplayHold,
 } from './access.server';
 import { subscribe } from './events.server';
 import { lockCompetition } from './locks.server';
@@ -88,6 +89,30 @@ describe('displays', () => {
     const [judge] = await getOrCreateJudgeLinks(id);
     expect(await errorCode(deleteDisplay(id, display.id))).toBe('NOT_FOUND');
     expect(await errorCode(deleteDisplay(id, judge.id))).toBe('NOT_FOUND');
+  });
+
+  it('shows each grade for 15 seconds until another time is set', async () => {
+    const { id } = await createCompetition();
+    const display = await createDisplay(id, 1);
+    expect(display.holdSeconds).toBe(15);
+    await setDisplayHold(id, display.id, 30);
+    const [saved] = await listDisplays(id);
+    expect(saved.holdSeconds).toBe(30);
+  });
+
+  it.each([0, 7, Number.NaN])('rejects a hold time of %s seconds', async (seconds) => {
+    const { id } = await createCompetition();
+    const display = await createDisplay(id, 1);
+    expect(await errorCode(setDisplayHold(id, display.id, seconds))).toBe('INVALID_INPUT');
+  });
+
+  it('does not set the hold time of others or of judge links', async () => {
+    const { id } = await createCompetition();
+    const other = await createCompetition();
+    const display = await createDisplay(other.id, 1);
+    const [judge] = await getOrCreateJudgeLinks(id);
+    expect(await errorCode(setDisplayHold(id, display.id, 30))).toBe('NOT_FOUND');
+    expect(await errorCode(setDisplayHold(id, judge.id, 30))).toBe('NOT_FOUND');
   });
 });
 

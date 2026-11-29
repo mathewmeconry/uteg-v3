@@ -96,8 +96,9 @@ export function GradeInputs({
     <div
       ref={container}
       className={cn(
-        'flex flex-wrap items-start',
-        large ? 'gap-4' : compact ? 'gap-1' : 'gap-2',
+        'flex flex-wrap',
+        // A label that wraps must not push its field below the others in the same line.
+        large ? 'items-stretch gap-4' : cn('items-start', compact ? 'gap-1' : 'gap-2'),
         // Attempts and the final grade stay next to each other, errors go below.
         compact && count > 0 && 'w-57',
       )}
@@ -109,7 +110,8 @@ export function GradeInputs({
           <div
             key={control.key}
             className={cn(
-              'grid content-start gap-1.5',
+              'grid gap-1.5',
+              large ? 'content-end' : 'content-start',
               large && (control.key === 'final' ? 'basis-full' : 'flex-1 basis-32'),
             )}
           >

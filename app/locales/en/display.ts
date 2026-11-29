@@ -8,6 +8,12 @@ export default {
   waitingText: 'The grades appear as soon as a division starts.',
   next: 'Next',
   pause: 'Pause',
+  hold: {
+    label: 'Show each new grade for',
+    labelFor: 'How long each grade shows: {{name}}',
+    seconds: '{{seconds}} s',
+    done: 'Display time saved',
+  },
   links: {
     intro: 'A display shows the latest grades of a ground on a screen.',
     name: 'Display {{code}}',

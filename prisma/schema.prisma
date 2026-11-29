@@ -431,6 +431,8 @@ model AccessLink {
   // Only set for judges.
   apparatus     String?
   token         String      @unique
+  // Only used by displays: how long each new grade stays on screen.
+  holdSeconds   Int         @default(15)
   createdAt     DateTime    @default(now())
 
   @@unique([competitionId, kind, ground, apparatus])

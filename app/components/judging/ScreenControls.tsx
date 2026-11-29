@@ -13,17 +13,21 @@ import {
   DropdownMenuTrigger,
 } from '~/components/ui/dropdown-menu';
 import { FONT_SCALES } from '~/hooks/useFontScale';
+import { HOLD_SECONDS } from '~/lib/domain/displayHold';
 import { LANGUAGES } from '~/locales';
 
 /** Font size, language and theme of a tablet or display, for its ink header. */
 export function ScreenControls({
   scale,
   onScale,
+  hold,
 }: {
   scale: number;
   onScale: (step: 1 | -1) => void;
+  /** Displays only: how long each new grade stays on screen. */
+  hold?: { seconds: number; onChange: (seconds: number) => void };
 }) {
-  const { t, i18n } = useTranslation(['judging', 'common']);
+  const { t, i18n } = useTranslation(['judging', 'common', 'display']);
 
   function switchLanguage(language: string) {
     void i18n.changeLanguage(language);
@@ -63,6 +67,27 @@ export function ScreenControls({
           <AArrowUpIcon aria-hidden />
           {t('screen.larger')}
         </DropdownMenuItem>
+        {hold && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel id="hold">{t('display:hold.label')}</DropdownMenuLabel>
+            <DropdownMenuRadioGroup
+              aria-labelledby="hold"
+              value={String(hold.seconds)}
+              onValueChange={(value) => hold.onChange(Number(value))}
+            >
+              {HOLD_SECONDS.map((seconds) => (
+                <DropdownMenuRadioItem
+                  key={seconds}
+                  value={String(seconds)}
+                  onSelect={(event) => event.preventDefault()}
+                >
+                  {t('display:hold.seconds', { seconds })}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuLabel id="language">{t('common:fields.language')}</DropdownMenuLabel>
         <DropdownMenuRadioGroup

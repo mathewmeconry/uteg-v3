@@ -25,7 +25,7 @@ describe('loader', () => {
     const { context, display } = await setup();
     const { displays } = await loader({ context } as any);
     const url = `${APP_ORIGIN}/display/${display.id}#${display.token}`;
-    expect(displays).toEqual([{ id: display.id, ground: 2, url }]);
+    expect(displays).toEqual([{ id: display.id, ground: 2, holdSeconds: 15, url }]);
   });
 
   it('keeps the links from viewers', async () => {

@@ -12,9 +12,6 @@ export type Shown = {
   steps: Readonly<Record<string, { count: number; since: number }>>;
 };
 
-/** How long every grade can be read. */
-const HOLD_MS = 30_000;
-
 /** The grades in the order of the starters, up to the first one without. */
 export function countGrades(slots: readonly Slot[]) {
   const starters = slots.filter(({ withdrawn }) => !withdrawn);
@@ -45,7 +42,7 @@ export function showAll({ round, divisionIds, apparatus }: Live, now: number): S
  * What to show next. New grades follow one after the other, each can be read for a while, and the
  * next round starts after the last of them. Returns the same object when nothing changes.
  */
-export function advance(shown: Shown, live: Live, now: number): Shown {
+export function advance(shown: Shown, live: Live, now: number, holdMs: number): Shown {
   const isSameCompetitors = live.divisionIds.some((id) => shown.divisionIds.includes(id));
   if (!isSameCompetitors || live.round < shown.round) {
     const isSame =
@@ -58,7 +55,7 @@ export function advance(shown: Shown, live: Live, now: number): Shown {
   for (const { apparatus, rounds } of live.apparatus) {
     const total = countGrades(rounds[shown.round] ?? []);
     const { count, since } = steps[apparatus] ?? { count: total, since: now };
-    const isRead = count === 0 || now - since >= HOLD_MS;
+    const isRead = count === 0 || now - since >= holdMs;
     const next = count > total ? total : count < total && isRead ? count + 1 : count;
     if (next !== count || !(apparatus in steps)) {
       steps = { ...steps, [apparatus]: { count: next, since: now } };

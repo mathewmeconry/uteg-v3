@@ -170,11 +170,11 @@ test('a competition from the first login to the ranking', async ({ page, browser
     await tablet.context().setOffline(true);
     await tablet.getByLabel('Note', { exact: true }).fill('9,15');
     await tablet.getByRole('button', { name: 'Weiter' }).click();
-    await expect(tablet.getByText('Keine Antwort vom Server')).toBeVisible();
-    await tablet.getByRole('button', { name: 'Trotzdem weiter' }).click();
     await expect(starterOn(tablet)).toHaveText('Bea Frei');
+    const unsent = tablet.getByTitle('Noch nicht an den Server gesendet');
+    await expect(unsent.first()).toBeVisible();
     await tablet.context().setOffline(false);
-    await expect(tablet.getByText('Note ist noch nicht gespeichert')).toBeHidden();
+    await expect(unsent).toHaveCount(0);
     await expect(display.getByRole('region', { name: 'Reck' })).toContainText('9.15');
     // From the first starter, like the other apparatus.
     await tablet.getByRole('button', { name: 'Zurück' }).click();

@@ -5,6 +5,12 @@ export default {
   waitingText: 'Die Noten erscheinen, sobald eine Abteilung startet.',
   next: 'Danach',
   pause: 'Pause',
+  hold: {
+    label: 'Jede neue Note zeigen für',
+    labelFor: 'Anzeigedauer jeder Note: {{name}}',
+    seconds: '{{seconds}} s',
+    done: 'Anzeigedauer gespeichert',
+  },
   links: {
     intro: 'Eine Notenanzeige zeigt auf einem Bildschirm die neusten Noten eines Wettkampfplatzes.',
     name: 'Anzeige {{code}}',

@@ -2,20 +2,24 @@ import { ArrowLeftIcon, ArrowRightIcon, LoaderCircleIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { GradeInputs } from '~/components/grading/GradeInputs';
-import { ConflictNotice, RejectedNotice, SaveState, Warning } from '~/components/grading/SaveState';
+import { ConflictNotice, SaveState } from '~/components/grading/SaveState';
 import { draftKey, type GradeDrafts } from '~/components/grading/useGradeDrafts';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import type { GradeResult } from '~/lib/gradeRequests';
 import { categoryName } from '~/lib/categoryName';
 import { cn } from '~/lib/utils';
+import { gradeIssue } from './gradeIssue';
 import { findNeighbour } from './judgeState';
 import { fullName, type TabletSlot } from './types';
 
-/** In the bar of the round: saved, entered but not saved, open. */
-function segmentColor({ saved, isDirty }: ReturnType<GradeDrafts['get']>) {
-  if (isDirty) return 'bg-warning';
-  return saved ? 'bg-success' : 'bg-primary/20';
+/** A save takes far less. The judge does not wait for a server that is down. */
+const ANSWER_WAIT_MS = 1_500;
+
+/** In the bar of the round: saved, not sent, needs the judge, open. */
+function segmentColor(state: ReturnType<GradeDrafts['get']>, issue: ReturnType<typeof gradeIssue>) {
+  if (issue) return issue.isError ? 'bg-destructive' : 'bg-warning';
+  return state.saved ? 'bg-success' : 'bg-primary/20';
 }
 
 /** One starter: who it is, the grade and the way to the next one. */
@@ -82,9 +86,12 @@ export function StarterForm({
   }
 
   async function finish(answer: Promise<GradeResult>) {
-    const { ok } = await answer;
+    const late = new Promise<null>((resolve) => setTimeout(() => resolve(null), ANSWER_WAIT_MS));
+    const result = await Promise.race([answer, late]);
+    // Without an answer the grade stays on this device and is sent again by itself.
+    const isKept = result === null || result.ok || result.code === 'OFFLINE';
     // The judge may have opened someone else meanwhile and be typing there.
-    if (ok && isShown.current) moveOn();
+    if (isKept && isShown.current) moveOn();
   }
 
   function submit() {
@@ -125,15 +132,22 @@ export function StarterForm({
             aria-valuemax={slots.length}
             className="flex flex-1 gap-1"
           >
-            {slots.map((item) => (
-              <span
-                key={item.entryId}
-                className={cn(
-                  'h-3 flex-1 rounded-sm',
-                  item.entryId === slot.entryId ? 'bg-foreground' : segmentColor(drafts.get(item)),
-                )}
-              />
-            ))}
+            {slots.map((item) => {
+              const itemState = drafts.get(item);
+              const issue = gradeIssue(itemState, t);
+              return (
+                <span
+                  key={item.entryId}
+                  title={issue?.title}
+                  className={cn(
+                    'h-3 flex-1 rounded-sm',
+                    item.entryId === slot.entryId
+                      ? 'bg-foreground'
+                      : segmentColor(itemState, issue),
+                  )}
+                />
+              );
+            })}
           </div>
         </div>
       )}
@@ -201,22 +215,6 @@ export function StarterForm({
               onUseSaved={() => drafts.discard(key)}
               onUseOwn={() => void finish(drafts.overwrite(key, state.saved))}
             />
-          )}
-          {state.rejected && <RejectedNotice code={state.rejected} />}
-          {state.isWaiting && !state.isConflict && (
-            <Warning title={t('save.failedTitle')}>
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="flex-1 basis-72 leading-snug">{t('save.failedText')}</p>
-                <div className="flex flex-wrap gap-2">
-                  <Button type="button" onClick={() => void finish(drafts.submit(key))}>
-                    {t('save.retry')}
-                  </Button>
-                  <Button type="button" variant="outline" onClick={moveOn}>
-                    {t('save.continue')}
-                  </Button>
-                </div>
-              </div>
-            </Warning>
           )}
         </div>
       )}

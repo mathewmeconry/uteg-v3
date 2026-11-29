@@ -70,6 +70,7 @@ export default [
     route('judge/:linkId/grades', 'routes/api/judgeGrades.ts'),
     route('display/:linkId/login', 'routes/api/displayLogin.ts'),
     route('display/:linkId/events', 'routes/api/displayEvents.ts'),
+    route('display/:linkId/hold', 'routes/api/displayHold.ts'),
     route('assets/:assetId', 'routes/api/asset.ts'),
     route('competitions/:competitionId', 'routes/api/competition/layout.ts', [
       // What the starters page of the check-in needs.

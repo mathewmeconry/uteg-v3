@@ -1,6 +1,6 @@
-import { ExternalLinkIcon, MonitorIcon, RotateCcwIcon, TrashIcon } from 'lucide-react';
+import { ClockIcon, ExternalLinkIcon, MonitorIcon, RotateCcwIcon, TrashIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { data } from 'react-router';
+import { data, useFetcher } from 'react-router';
 import { z } from 'zod';
 import type { Route } from './+types/displays';
 import { ConfirmDialog } from '~/components/ConfirmDialog';
@@ -10,6 +10,13 @@ import { EmptyState } from '~/components/EmptyState';
 import { CreateDisplayDialog, QrDialog } from '~/components/links/DisplayDialogs';
 import { PageHeader } from '~/components/PageHeader';
 import { Button } from '~/components/ui/button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '~/components/ui/select';
 import { useCompetition } from '~/hooks/useCompetition';
 import { useLiveUpdates } from '~/hooks/useLiveUpdates';
 import {
@@ -18,7 +25,9 @@ import {
   deleteDisplay,
   listDisplays,
   resetToken,
+  setDisplayHold,
 } from '~/lib/access.server';
+import { HOLD_SECONDS } from '~/lib/domain/displayHold';
 import { actionError } from '~/lib/domainErrors.server';
 import { parseForm } from '~/lib/forms.server';
 import { safeClientAction } from '~/lib/safeClientAction';
@@ -31,7 +40,12 @@ export async function loader({ context }: Route.LoaderArgs) {
   const { id } = requirePermission(context, 'edit');
   const displays = await listDisplays(id);
   return {
-    displays: displays.map((link) => ({ id: link.id, ground: link.ground, url: accessUrl(link) })),
+    displays: displays.map((link) => ({
+      id: link.id,
+      ground: link.ground,
+      holdSeconds: link.holdSeconds,
+      url: accessUrl(link),
+    })),
   };
 }
 
@@ -39,6 +53,7 @@ const link = z.string().min(1);
 
 const schema = z.discriminatedUnion('intent', [
   z.object({ intent: z.literal('create'), ground: z.coerce.number().int() }),
+  z.object({ intent: z.literal('hold'), link, holdSeconds: z.coerce.number().int() }),
   z.object({ intent: z.literal('reset'), link }),
   z.object({ intent: z.literal('delete'), link }),
 ]);
@@ -70,6 +85,9 @@ async function run(
     case 'create':
       await createDisplay(competitionId, values.ground);
       return t('display:links.createDone');
+    case 'hold':
+      await setDisplayHold(competitionId, values.link, values.holdSeconds);
+      return t('display:hold.done');
     case 'reset':
       await resetToken(competitionId, 'DISPLAY', values.link);
       return t('display:links.resetDone');
@@ -103,7 +121,7 @@ export default function Displays({ loaderData: { displays } }: Route.ComponentPr
         />
       ) : (
         <ul className="divide-y rounded-xl border bg-card">
-          {displays.map(({ id, ground, url }) => {
+          {displays.map(({ id, ground, holdSeconds, url }) => {
             // Not the position in the list, which changes when others are deleted.
             const label = t('links.name', { code: id.slice(-4) });
             const groundLabel = t('common:ground', { number: ground });
@@ -118,6 +136,7 @@ export default function Displays({ loaderData: { displays } }: Route.ComponentPr
                   <p className="text-sm text-muted-foreground">{label}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
+                  <HoldSelect link={id} name={name} seconds={holdSeconds} />
                   <QrDialog name={name} url={url} />
                   <Button asChild variant="outline" size="sm">
                     <a
@@ -172,5 +191,33 @@ export default function Displays({ loaderData: { displays } }: Route.ComponentPr
         </ul>
       )}
     </>
+  );
+}
+
+/** How long the display shows each new grade, saved when chosen. */
+function HoldSelect({ link, name, seconds }: { link: string; name: string; seconds: number }) {
+  const { t } = useTranslation('display');
+  const fetcher = useFetcher();
+  const chosen = fetcher.formData?.get('holdSeconds');
+
+  return (
+    <Select
+      value={typeof chosen === 'string' ? chosen : String(seconds)}
+      onValueChange={(value) =>
+        void fetcher.submit({ intent: 'hold', link, holdSeconds: value }, { method: 'post' })
+      }
+    >
+      <SelectTrigger size="sm" aria-label={t('hold.labelFor', { name })} className="w-auto">
+        <ClockIcon aria-hidden />
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent position="popper">
+        {HOLD_SECONDS.map((choice) => (
+          <SelectItem key={choice} value={String(choice)}>
+            {t('hold.seconds', { seconds: choice })}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }
