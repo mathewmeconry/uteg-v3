@@ -85,7 +85,9 @@ export default {
   assignments: {
     title: 'Categories',
     hint: 'Rankings of these categories are printed with this template, the others with the default one. Saved at once.',
-    of: 'in “{{name}}”',
+    hintNew:
+      'Rankings of these categories are printed with this template, the others with the default one.',
+    of: 'template “{{name}}”',
     moved: '{{category}} was in “{{name}}” and now belongs to this template.',
   },
   cover: {

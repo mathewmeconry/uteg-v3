@@ -85,7 +85,9 @@ export default {
   assignments: {
     title: 'Catégories',
     hint: 'Les classements de ces catégories sont imprimés avec ce modèle, les autres avec le modèle standard. Enregistré immédiatement.',
-    of: 'dans «{{name}}»',
+    hintNew:
+      'Les classements de ces catégories sont imprimés avec ce modèle, les autres avec le modèle standard.',
+    of: 'modèle «{{name}}»',
     moved: '{{category}}: déplacement de «{{name}}» vers ce modèle.',
   },
   cover: {
