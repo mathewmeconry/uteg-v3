@@ -13,6 +13,9 @@ import { gradeIssue } from './gradeIssue';
 import { findNeighbour } from './judgeState';
 import { fullName, type TabletSlot } from './types';
 
+/** A save takes far less. The judge does not wait for a server that is down. */
+const ANSWER_WAIT_MS = 1_500;
+
 /** In the bar of the round: saved, not sent, needs the judge, open. */
 function segmentColor(state: ReturnType<GradeDrafts['get']>, issue: ReturnType<typeof gradeIssue>) {
   if (issue) return issue.isError ? 'bg-destructive' : 'bg-warning';
@@ -83,9 +86,10 @@ export function StarterForm({
   }
 
   async function finish(answer: Promise<GradeResult>) {
-    const result = await answer;
+    const late = new Promise<null>((resolve) => setTimeout(() => resolve(null), ANSWER_WAIT_MS));
+    const result = await Promise.race([answer, late]);
     // Without an answer the grade stays on this device and is sent again by itself.
-    const isKept = result.ok || result.code === 'OFFLINE';
+    const isKept = result === null || result.ok || result.code === 'OFFLINE';
     // The judge may have opened someone else meanwhile and be typing there.
     if (isKept && isShown.current) moveOn();
   }
@@ -94,8 +98,6 @@ export function StarterForm({
     if (slot.withdrawn) return moveOn();
     if (state.isSaving || state.isConflict) return;
     if (!state.evaluated.grade) {
-      // Kept on this device and shown in red, so the judge can come back to it.
-      if (!state.evaluated.isEmpty) return moveOn();
       setShowRequired(true);
       firstInput.current?.focus();
       return;

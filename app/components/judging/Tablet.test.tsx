@@ -180,6 +180,19 @@ describe('one starter at a time', () => {
       expect(input()).toHaveFocus();
     });
 
+    it('goes on after a moment and shows the grade as not sent', async () => {
+      setup(createData(['Anna', 'Bea'].map((id) => createSlot(id))));
+      type('9.1');
+      await click('Weiter');
+      expect(heading()).toBe('Anna Frei');
+      await act(() => vi.advanceTimersByTimeAsync(1_500));
+      expect(heading()).toBe('Bea Frei');
+      const segment = screen.getByRole('progressbar').firstElementChild;
+      expect(segment).toHaveClass('bg-warning');
+      await answer();
+      expect(segment).toHaveClass('bg-success');
+    });
+
     it('stays when the same starter was opened again', async () => {
       setup(createData(['Anna', 'Bea'].map((id) => createSlot(id))));
       type('9.1');
@@ -270,32 +283,28 @@ describe('one starter at a time', () => {
     expect(input()).not.toHaveFocus();
   });
 
-  it('asks for a grade before going on', async () => {
+  it.each([
+    ['', 'Bitte eine Note eintragen.'],
+    ['92', 'Die Note muss zwischen 0 und 10 liegen.'],
+    ['abc', 'Das ist keine Zahl. Beispiel: 9.25'],
+  ])('explains what is wrong with "%s"', async (value, message) => {
     setup(createData([createSlot('Anna'), createSlot('Bea')]));
+    type(value);
     await click('Weiter');
-    expect(screen.getByText('Bitte eine Note eintragen.')).toBeVisible();
+    expect(screen.getByText(message)).toBeVisible();
     expect(heading()).toBe('Anna Frei');
     expect(send).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ['92', 'Die Note muss zwischen 0 und 10 liegen.'],
-    ['abc', 'Das ist keine Zahl. Beispiel: 9.25'],
-  ])(
-    'explains what is wrong with "%s" and marks it red when the judge goes on',
-    async (value, message) => {
-      setup(createData([createSlot('Anna'), createSlot('Bea')]));
-      type(value);
-      expect(screen.getByText(message)).toBeVisible();
-      await click('Weiter');
-      expect(heading()).toBe('Bea Frei');
-      expect(send).not.toHaveBeenCalled();
-      const segment = screen.getByRole('progressbar').firstElementChild;
-      expect(segment).toHaveClass('bg-destructive');
-      expect(segment).toHaveAttribute('title', 'Ungültige Note');
-      expect(localStorage.getItem(`grades:${LINK}`)).toContain(value);
-    },
-  );
+  it('marks an invalid grade red when the judge leaves it', () => {
+    setup(createData([createSlot('Anna'), createSlot('Bea')]));
+    type('92');
+    fireEvent.click(screen.getAllByRole('button', { name: /Bea Frei/ }).at(-1)!);
+    expect(heading()).toBe('Bea Frei');
+    const segment = screen.getByRole('progressbar').firstElementChild;
+    expect(segment).toHaveClass('bg-destructive');
+    expect(segment).toHaveAttribute('title', 'Ungültige Note');
+  });
 
   it('computes the final grade of a vault while typing', () => {
     const inputRule = { attempts: 2, aggregation: 'AVG' } as const;
