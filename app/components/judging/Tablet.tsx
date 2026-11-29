@@ -161,7 +161,8 @@ export function Tablet({
     const isFinished = data.status === 'FINISHED' || changes.hasEnded;
     return (
       <div className="@container mx-auto grid max-w-4xl grid-cols-1 gap-4">
-        {notices}
+        {/* Changes to rounds that are over no longer matter. */}
+        {!isFinished && notices}
         {pastForm}
         <div role="status" className="text-xl wrap-anywhere">
           {isFinished ? (

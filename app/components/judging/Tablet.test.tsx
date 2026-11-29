@@ -516,6 +516,16 @@ describe('changes from elsewhere', () => {
     show(createData([createSlot('Bea')]));
     expect(heading()).toBe('Bea Frei');
   });
+
+  it('drops the notices when it is finished', () => {
+    const [anna, bea] = ['Anna', 'Bea'].map((id) => createSlot(id, { grade: grade(9500) }));
+    setup(createData([anna, bea]));
+    show(createData([anna, { ...bea, withdrawn: true }]));
+    expect(screen.getByText('Bea Frei wurde abgemeldet.')).toBeVisible();
+    show(createData([], { status: 'FINISHED', currentRound: null, rounds: [] }));
+    expect(screen.getByText('Fertig')).toBeVisible();
+    expect(screen.queryByText('Bea Frei wurde abgemeldet.')).toBeNull();
+  });
 });
 
 describe('the end of a round', () => {
