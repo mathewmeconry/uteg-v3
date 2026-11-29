@@ -72,7 +72,7 @@ describe('advance', () => {
     return {
       /** Round and counts after the time passed, second by second like the display does. */
       at(seconds: number, data: Live) {
-        for (; now <= seconds * 1000; now += 1000) shown = advance(shown, data, now);
+        for (; now <= seconds * 1000; now += 1000) shown = advance(shown, data, now, 30_000);
         return [shown.round, ...Object.values(shown.steps).map(({ count }) => count)];
       },
     };
@@ -144,8 +144,8 @@ describe('advance', () => {
   it('returns the same object when nothing changes', () => {
     const data = live(0, { reck: [[1, null]] });
     const shown = showAll(data, 0);
-    expect(advance(shown, data, 90_000)).toBe(shown);
+    expect(advance(shown, data, 90_000, 30_000)).toBe(shown);
     const waiting = showAll(live(0, {}, []), 0);
-    expect(advance(waiting, live(0, {}, []), 1)).toBe(waiting);
+    expect(advance(waiting, live(0, {}, []), 1, 30_000)).toBe(waiting);
   });
 });

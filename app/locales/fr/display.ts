@@ -8,6 +8,12 @@ export default {
   waitingText: 'Les notes apparaissent dès qu’une division démarre.',
   next: 'Ensuite',
   pause: 'Pause',
+  hold: {
+    label: 'Afficher chaque nouvelle note pendant',
+    labelFor: 'Durée d’affichage de chaque note: {{name}}',
+    seconds: '{{seconds}} s',
+    done: 'Durée d’affichage enregistrée',
+  },
   links: {
     intro: 'Un affichage montre sur un écran les dernières notes d’une place de concours.',
     name: 'Affichage {{code}}',

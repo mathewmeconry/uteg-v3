@@ -1,5 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createCookie } from 'react-router';
+import { HOLD_SECONDS } from '~/components/display/displayState';
 import type { AccessKind, AccessLink } from '~/generated/prisma/client';
 import { getContestsApparatus } from '~/modules/registry';
 import { WRONG_KEY_HEADER } from './access';
@@ -61,6 +62,17 @@ export async function createDisplay(competitionId: string, ground: number) {
 export async function deleteDisplay(competitionId: string, linkId: string) {
   const { count } = await prisma.accessLink.deleteMany({
     where: { id: linkId, competitionId, kind: 'DISPLAY' },
+  });
+  if (count === 0) throw new DomainError('NOT_FOUND');
+  publish(competitionId, 'settings');
+}
+
+/** How long the display shows each new grade, one of HOLD_SECONDS. */
+export async function setDisplayHold(competitionId: string, linkId: string, seconds: number) {
+  if (!HOLD_SECONDS.some((choice) => choice === seconds)) throw new DomainError('INVALID_INPUT');
+  const { count } = await prisma.accessLink.updateMany({
+    where: { id: linkId, competitionId, kind: 'DISPLAY' },
+    data: { holdSeconds: seconds },
   });
   if (count === 0) throw new DomainError('NOT_FOUND');
   publish(competitionId, 'settings');

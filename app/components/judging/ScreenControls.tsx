@@ -1,5 +1,6 @@
 import { AArrowDownIcon, AArrowUpIcon, SlidersHorizontalIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { HOLD_SECONDS } from '~/components/display/displayState';
 import { ThemeItems } from '~/components/ThemeItems';
 import { Button } from '~/components/ui/button';
 import {
@@ -19,11 +20,14 @@ import { LANGUAGES } from '~/locales';
 export function ScreenControls({
   scale,
   onScale,
+  hold,
 }: {
   scale: number;
   onScale: (step: 1 | -1) => void;
+  /** Displays only: how long each new grade stays on screen. */
+  hold?: { seconds: number; onChange: (seconds: number) => void };
 }) {
-  const { t, i18n } = useTranslation(['judging', 'common']);
+  const { t, i18n } = useTranslation(['judging', 'common', 'display']);
 
   function switchLanguage(language: string) {
     void i18n.changeLanguage(language);
@@ -63,6 +67,27 @@ export function ScreenControls({
           <AArrowUpIcon aria-hidden />
           {t('screen.larger')}
         </DropdownMenuItem>
+        {hold && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel id="hold">{t('display:hold.label')}</DropdownMenuLabel>
+            <DropdownMenuRadioGroup
+              aria-labelledby="hold"
+              value={String(hold.seconds)}
+              onValueChange={(value) => hold.onChange(Number(value))}
+            >
+              {HOLD_SECONDS.map((seconds) => (
+                <DropdownMenuRadioItem
+                  key={seconds}
+                  value={String(seconds)}
+                  onSelect={(event) => event.preventDefault()}
+                >
+                  {t('display:hold.seconds', { seconds })}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuLabel id="language">{t('common:fields.language')}</DropdownMenuLabel>
         <DropdownMenuRadioGroup

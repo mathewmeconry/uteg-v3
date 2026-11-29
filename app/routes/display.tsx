@@ -1,4 +1,4 @@
-import { useEffect, type CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { data } from 'react-router';
 import type { Route } from './+types/display';
@@ -26,6 +26,7 @@ export async function loader({ request, params: { linkId } }: Route.LoaderArgs) 
   return {
     competitionName: link.competition.name,
     ground: link.ground,
+    holdSeconds: link.holdSeconds,
     ...state,
     apparatus: apparatus.map(({ apparatus: key, rounds }) => ({
       apparatus: key,
@@ -51,16 +52,32 @@ export function clientLoader({ params: { linkId }, serverLoader }: Route.ClientL
 }
 
 export default function Display({ loaderData, params: { linkId } }: Route.ComponentProps) {
-  const { competitionName, ground, hidesInMs, apparatus } = loaderData;
+  const { competitionName, ground, holdSeconds, hidesInMs, apparatus } = loaderData;
   useEffect(() => lastData.remember(linkId, loaderData), [linkId, loaderData]);
 
   const { t } = useTranslation(['display', 'common']);
   const stream = useLiveUpdates(`/api/display/${linkId}/events`);
   const status = useIsOnline() ? stream : 'lost';
   const { scale, change } = useFontScale('display-font-scale');
-  const shown = useShown(loaderData);
+  // Shown at once, until the event of the change has reloaded the saved one.
+  const [chosenHold, setChosenHold] = useState<{ seconds: number; from: number } | null>(null);
+  const hold = chosenHold?.from === holdSeconds ? chosenHold.seconds : holdSeconds;
+  const shown = useShown(loaderData, hold * 1000);
   const isExpired = useIsExpired(hidesInMs);
   useWakeLock();
+
+  function changeHold(seconds: number) {
+    setChosenHold({ seconds, from: holdSeconds });
+    fetch(`/api/display/${linkId}/hold`, {
+      method: 'POST',
+      body: new URLSearchParams({ holdSeconds: String(seconds) }),
+      referrerPolicy: 'same-origin',
+    })
+      .then((response) => {
+        if (!response.ok) setChosenHold(null);
+      })
+      .catch(() => setChosenHold(null));
+  }
 
   const isWaiting = apparatus.length === 0 || isExpired;
   const columns = getColumns(apparatus.length);
@@ -84,7 +101,11 @@ export default function Display({ loaderData, params: { linkId } }: Route.Compon
           </h1>
           <div className="flex shrink-0 items-center gap-2">
             <ConnectionBadge status={status} onInk />
-            <ScreenControls scale={scale} onScale={change} />
+            <ScreenControls
+              scale={scale}
+              onScale={change}
+              hold={{ seconds: hold, onChange: changeHold }}
+            />
           </div>
         </header>
         <main

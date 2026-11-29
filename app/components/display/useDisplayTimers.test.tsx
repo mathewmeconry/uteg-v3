@@ -30,13 +30,15 @@ describe('useShown', () => {
   });
 
   it('shows new grades one after the other, live updates do not start over', () => {
-    const { result, rerender } = renderHook(useShown, { initialProps: live(null, null) });
+    const { result, rerender } = renderHook((data) => useShown(data, 15_000), {
+      initialProps: live(null, null),
+    });
     rerender(live(1, null));
     expect(result.current.steps.reck.count).toBe(1);
-    advance(20_000);
+    advance(10_000);
     rerender(live(1, 2));
     expect(result.current.steps.reck.count).toBe(1);
-    advance(10_000);
+    advance(5_000);
     expect(result.current.steps.reck.count).toBe(2);
   });
 });
