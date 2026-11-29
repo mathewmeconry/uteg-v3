@@ -1,15 +1,18 @@
 /**
  * A small convolutional network that tells which digit a handwritten glyph of 28×28 pixels is, as
- * in MNIST: ink is 1, paper 0, or whether it is a decimal comma. Two 3×3 convolutions with max
- * pooling, then two dense layers, the first also given the glyph's shape in its cell.
+ * in MNIST: ink is 1, paper 0, or whether it is a decimal comma or crossed out. Two 3×3
+ * convolutions with max pooling, then two dense layers, the first also given the glyph's shape in
+ * its cell.
  */
 
 export const GLYPH_SIZE = 28;
-export const CHANNELS = [8, 16] as const;
+export const CHANNELS = [16, 32] as const;
 export const HIDDEN = 64;
-/** The class after the digits 0 to 9. */
+/** The classes after the digits 0 to 9. */
 export const SEPARATOR = 10;
-export const CLASSES = 11;
+/** Ink a judge crossed out or scribbled over to correct a grade. */
+export const STRUCK = 11;
+export const CLASSES = 12;
 
 /**
  * Height and top of a glyph in its cell, relative to the tallest written there: what a glyph
@@ -60,7 +63,7 @@ export function forward(model: DigitModel, input: Float32Array, shape: Shape): A
   return { input, conv1, pool1, conv2, pool2, features, hidden, logits };
 }
 
-/** The probability of each digit, and at SEPARATOR of a decimal comma. */
+/** The probability of each digit, at SEPARATOR of a decimal comma, at STRUCK of crossed out ink. */
 export function classify(model: DigitModel, input: Float32Array, shape: Shape) {
   return softmax(forward(model, input, shape).logits);
 }

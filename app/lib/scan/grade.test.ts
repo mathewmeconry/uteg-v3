@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import stored from './digitModel.json';
-import { CLASSES, loadModel, SEPARATOR } from './digits';
+import { SURE } from './confidence';
+import { CLASSES, loadModel, SEPARATOR, STRUCK } from './digits';
 import { decodeGrade, readGrade, segment } from './grade';
 import type { Gray } from './sheet';
 
@@ -60,7 +61,8 @@ describe('decodeGrade', () => {
     expect(decode([1, 0, 0, 0], 2)?.value).toBe(10000);
     // 1.0 is likelier than 10 with a point after the first digit.
     expect(decode([1, 0], 1)?.value).toBe(1000);
-    expect(decode([9, 5], 2)!.confidence).toBeLessThan(0.001);
+    // Only as a 5 after a crossed out 9, which is far from sure.
+    expect(decode([9, 5], 2)!.confidence).toBeLessThan(0.01);
   });
 
   it('takes 10.0 without its point for 10, not for 1.00', () => {
@@ -78,6 +80,15 @@ describe('decodeGrade', () => {
     expect(decode([9, SEPARATOR, 3, 1], null)?.value).toBe(9310);
     expect(decode([1, 0, SEPARATOR, 0, 0], null)?.value).toBe(10000);
     expect(decode([9, 1, 8], null)?.value).toBe(9180);
+  });
+
+  it('reads the grade after a crossed out one, but never as sure', () => {
+    // "9,83" crossed out into two pieces, its comma apart, then 8.10.
+    const grade = decode([STRUCK, SEPARATOR, STRUCK, 8, SEPARATOR, 1, 0], null)!;
+    expect(grade.value).toBe(8100);
+    expect(grade.confidence).toBeLessThan(SURE);
+    // The point counts from the first piece, the crossed out one.
+    expect(decode([STRUCK, 9, 5], 2)?.value).toBe(9500);
   });
 
   it('gives up on more decimals than allowed', () => {

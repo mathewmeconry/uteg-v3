@@ -12,7 +12,8 @@
  *
  * The digits go through the same glyph normalisation as cells of photos, turned, slanted, sized
  * and with strokes as thin or thick as pens write them. Decimal commas and points are drawn, as
- * MNIST has none, and taken from the cells where one stands between the digits.
+ * MNIST has none, and taken from the cells where one stands between the digits. So are digits a
+ * judge crossed out.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -27,6 +28,7 @@ import {
   loadModel,
   SEPARATOR,
   softmax,
+  STRUCK,
   type Activations,
   type DigitModel,
   type Layer,
@@ -46,6 +48,8 @@ const WARP = 1.5;
 const WARP_GRID = 4;
 /** Drawn commas and points per epoch, about as many as each digit of MNIST. */
 const DRAWN_SEPARATORS = 6000;
+/** Cells drawn with crossed out digits, cut into a few pieces each. */
+const DRAWN_CORRECTIONS = 2500;
 
 /** An MNIST image, or none for a drawn separator. Without a shape, one is made up. */
 type Sample = { image: Uint8Array | null; label: number; shape?: Shape };
@@ -66,13 +70,17 @@ const random = seeded(1);
 const train = load('train');
 const test = load('t10k');
 const real = options.cells.flatMap(loadCells);
+const corrections = Array.from({ length: DRAWN_CORRECTIONS }, drawCorrection).flat();
 const samples: Sample[] = [
   ...Array.from(train.labels, (label, index) => ({ image: train.image(index), label })),
   ...Array.from({ length: REAL_REPEAT }, () => real).flat(),
   ...Array.from({ length: DRAWN_SEPARATORS }, () => ({ image: null, label: SEPARATOR })),
+  ...corrections,
 ];
 const separators = real.filter(({ label }) => label === SEPARATOR).length;
-process.stdout.write(`${real.length - separators} digits and ${separators} commas of real cells\n`);
+process.stdout.write(
+  `${real.length - separators} digits and ${separators} commas of real cells, ${corrections.length} crossed out pieces\n`,
+);
 const model = options.from
   ? loadModel(JSON.parse(readFileSync(options.from, 'utf8')))
   : initialise();
@@ -250,6 +258,101 @@ function drawSeparator(): [Float32Array, Shape] {
     ? [0.08 + random() * 0.17, 0.7 + random() * 0.3]
     : [0.2 + random() * 0.45, 0.45 + random() * 0.45];
   return [glyphOf(ink, size), shape];
+}
+
+/**
+ * A cell with one to three MNIST digits crossed out, as judges correct a grade: with a line or two
+ * through them, a zigzag, or a scribble. Its pieces, cut like a photo's, are the crossed out ink.
+ */
+function drawCorrection(): Sample[] {
+  const width = 320;
+  const height = 160;
+  const data = new Uint8Array(width * height).fill(235);
+  const scale = 2.5 + random();
+  const count = 1 + Math.floor(random() * 3);
+  const step = GLYPH_SIZE * scale * 0.7;
+  const top = 25;
+  for (let digit = 0; digit < count; digit++) {
+    // A 1 or 7 with a line through it is a 7 as Swiss write it.
+    let index = Math.floor(random() * train.labels.length);
+    while (train.labels[index] === 1 || train.labels[index] === 7) {
+      index = Math.floor(random() * train.labels.length);
+    }
+    const image = train.image(index);
+    const left = 30 + digit * step;
+    for (let y = 0; y < GLYPH_SIZE * scale; y++) {
+      for (let x = 0; x < GLYPH_SIZE * scale; x++) {
+        if (sample(image, x / scale, y / scale) > 100) {
+          data[Math.round(top + y) * width + Math.round(left + x)] = 30;
+        }
+      }
+    }
+  }
+  // Where the digits' ink is: MNIST keeps a margin of 4 of 28 pixels.
+  const [x0, x1] = [30 + 4 * scale, 30 + (count - 1) * step + 24 * scale];
+  const [y0, y1] = [top + 4 * scale, top + 24 * scale];
+  const span = (from: number, to: number, t: number) => from + (to - from) * t;
+  const kind = random();
+  const points: [number, number][][] = [];
+  if (kind < 0.4) {
+    const lines = random() < 0.3 ? 2 : 1;
+    for (let line = 0; line < lines; line++) {
+      const y = span(y0, y1, 0.3 + random() * 0.4);
+      const tilt = (random() - 0.5) * 0.4 * (y1 - y0);
+      points.push([
+        [x0 - random() * 15, y + tilt],
+        [x1 + random() * 15, y - tilt],
+      ]);
+    }
+  } else if (kind < 0.7) {
+    const legs = 3 + Math.floor(random() * 6) + count * 2;
+    points.push(
+      Array.from({ length: legs + 1 }, (_, leg): [number, number] => [
+        span(x0, x1, leg / legs),
+        span(y0, y1, leg % 2 === 0 ? 0.1 + random() * 0.2 : 0.7 + random() * 0.2),
+      ]),
+    );
+  } else {
+    const turns = 8 + Math.floor(random() * 10) + count * 4;
+    points.push(
+      Array.from({ length: turns }, (): [number, number] => [
+        span(x0, x1, random()),
+        span(y0, y1, 0.1 + random() * 0.8),
+      ]),
+    );
+  }
+  const thickness = 1.5 + random() * 2.5;
+  for (const line of points) {
+    for (let index = 1; index < line.length; index++) {
+      const [[ax, ay], [bx, by]] = [line[index - 1], line[index]];
+      const length = Math.hypot(bx - ax, by - ay);
+      for (let t = 0; t <= length; t++) {
+        const [x, y] = [span(ax, bx, t / length), span(ay, by, t / length)];
+        for (let dy = -thickness; dy <= thickness; dy++) {
+          for (let dx = -thickness; dx <= thickness; dx++) {
+            const [px, py] = [Math.round(x + dx), Math.round(y + dy)];
+            if (dx * dx + dy * dy > thickness * thickness) continue;
+            if (px >= 0 && py >= 0 && px < width && py < height) data[py * width + px] = 30;
+          }
+        }
+      }
+    }
+  }
+  const { ink, width: inkWidth, digits } = segment({ width, height, data });
+  const shapeOf = shapes(digits);
+  // Small pieces cut off the end of a line look like a comma, not like a correction.
+  return digits
+    .filter((group) => shapeOf(group)[0] >= 0.5)
+    .map((group) => {
+      const mask = new Uint8Array(ink.length);
+      for (const blob of group) for (const pixel of blob.pixels) mask[pixel] = 1;
+      const glyph = glyphOf(mask, inkWidth);
+      return {
+        image: Uint8Array.from(glyph, (value) => Math.round(value * 255)),
+        label: STRUCK,
+        shape: shapeOf(group),
+      };
+    });
 }
 
 function sample(image: Uint8Array, x: number, y: number) {

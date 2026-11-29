@@ -1,4 +1,4 @@
-import { classify, GLYPH_SIZE, SEPARATOR, type DigitModel, type Shape } from './digits';
+import { classify, GLYPH_SIZE, SEPARATOR, STRUCK, type DigitModel, type Shape } from './digits';
 import { BELOW_LINE, CROP_SCALE, inkMask, type Gray } from './sheet';
 
 /** In thousandths, with the next likely values. Confidence is the probability of the reading. */
@@ -14,6 +14,8 @@ const ALL_DIGITS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 /** How much taking two neighbouring pieces as one digit counts against a reading. */
 const MERGED = 0.5;
+/** What a reading behind crossed out pieces counts at most: well below SURE. */
+const CORRECTED = 0.5;
 /** Pixels from the edge of a cell where table lines are: 1.5pt at the 4 pixels per point of findPage. */
 const EDGE = 6;
 /** Pixels a line may wander off straight over the width of a cell. */
@@ -257,13 +259,49 @@ function blobOf(pixels: number[], width: number): Blob {
 
 /**
  * The most likely grade for the digits' probabilities: up to 10, with at most `precision`
- * decimals. A missing point is allowed, it only makes a reading less likely.
+ * decimals. A missing point is allowed, it only makes a reading less likely. Judges correct a
+ * grade by crossing it out or scribbling over it, and writing the new one after it: the pieces
+ * before the grade may be crossed out, with the comma of the old grade among them.
  */
 export function decodeGrade(
   probabilities: Float32Array[],
   pointAfter: number | null,
   precision: number,
 ): ReadGrade | null {
+  const struck = probabilities.map((piece) =>
+    Math.log(Math.max(piece[STRUCK] + piece[SEPARATOR], 1e-6)),
+  );
+  const readings = probabilities.flatMap((_, first) => {
+    // The point is the new grade's: what comes after it is never crossed out.
+    if (pointAfter !== null && pointAfter <= first) return [];
+    const crossed = struck.slice(0, first).reduce((sum, log) => sum + log, 0);
+    const after = pointAfter === null ? null : pointAfter - first;
+    return readingsOf(probabilities.slice(first), after, precision).map((reading) => ({
+      ...reading,
+      score: reading.score + crossed,
+      corrected: first > 0,
+    }));
+  });
+  if (readings.length === 0) return null;
+  const values = [
+    ...new Set(
+      readings
+        // A "10.0" without its point scores as "1.00", which is far less likely as a grade.
+        .toSorted((a, b) => b.score - a.score || b.whole - a.whole)
+        .map(({ digits, whole }) => {
+          const decimals = digits.slice(whole).join('').padEnd(3, '0');
+          return Number(digits.slice(0, whole).join('')) * 1000 + Number(decimals);
+        }),
+    ),
+  ];
+  const best = readings.reduce((top, reading) => (reading.score > top.score ? reading : top));
+  // A correction is for a person to check: never sure, however clearly it reads.
+  const confidence = Math.exp(best.score) * (best.corrected ? CORRECTED : 1);
+  return { value: values[0], confidence, alternatives: values.slice(1, 3) };
+}
+
+/** The readings of the pieces with their scores, the best of each layout and the next ones. */
+function readingsOf(probabilities: Float32Array[], pointAfter: number | null, precision: number) {
   const all = probabilities.map((digit) => Array.from(digit, (p) => Math.log(Math.max(p, 1e-6))));
   // Without a point, the piece after the first digit, or after a 10, may be a decimal comma.
   const layouts =
@@ -301,20 +339,7 @@ export function decodeGrade(
       });
     }
   }
-  if (readings.length === 0) return null;
-  const values = [
-    ...new Set(
-      readings
-        // A "10.0" without its point scores as "1.00", which is far less likely as a grade.
-        .toSorted((a, b) => b.score - a.score || b.whole - a.whole)
-        .map(({ digits, whole }) => {
-          const decimals = digits.slice(whole).join('').padEnd(3, '0');
-          return Number(digits.slice(0, whole).join('')) * 1000 + Number(decimals);
-        }),
-    ),
-  ];
-  const confidence = Math.exp(Math.max(...readings.map(({ score }) => score)));
-  return { value: values[0], confidence, alternatives: values.slice(1, 3) };
+  return readings;
 }
 
 /**
