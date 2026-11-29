@@ -270,18 +270,32 @@ describe('one starter at a time', () => {
     expect(input()).not.toHaveFocus();
   });
 
-  it.each([
-    ['', 'Bitte eine Note eintragen.'],
-    ['92', 'Die Note muss zwischen 0 und 10 liegen.'],
-    ['abc', 'Das ist keine Zahl. Beispiel: 9.25'],
-  ])('explains what is wrong with "%s"', async (value, message) => {
+  it('asks for a grade before going on', async () => {
     setup(createData([createSlot('Anna'), createSlot('Bea')]));
-    type(value);
     await click('Weiter');
-    expect(screen.getByText(message)).toBeVisible();
+    expect(screen.getByText('Bitte eine Note eintragen.')).toBeVisible();
     expect(heading()).toBe('Anna Frei');
     expect(send).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['92', 'Die Note muss zwischen 0 und 10 liegen.'],
+    ['abc', 'Das ist keine Zahl. Beispiel: 9.25'],
+  ])(
+    'explains what is wrong with "%s" and marks it red when the judge goes on',
+    async (value, message) => {
+      setup(createData([createSlot('Anna'), createSlot('Bea')]));
+      type(value);
+      expect(screen.getByText(message)).toBeVisible();
+      await click('Weiter');
+      expect(heading()).toBe('Bea Frei');
+      expect(send).not.toHaveBeenCalled();
+      const segment = screen.getByRole('progressbar').firstElementChild;
+      expect(segment).toHaveClass('bg-destructive');
+      expect(segment).toHaveAttribute('title', 'Ungültige Note');
+      expect(localStorage.getItem(`grades:${LINK}`)).toContain(value);
+    },
+  );
 
   it('computes the final grade of a vault while typing', () => {
     const inputRule = { attempts: 2, aggregation: 'AVG' } as const;
@@ -306,23 +320,23 @@ describe('one starter at a time', () => {
 });
 
 describe('a lost connection', () => {
-  it('keeps the grade, lets the judge carry on and sends it again by itself', async () => {
-    send.mockImplementation(() => Promise.reject(new TypeError('Failed to fetch')));
+  it('keeps the grade in yellow, goes on and sends it again by itself', async () => {
+    send.mockImplementation(unreachable);
     setup(createData([createSlot('Anna'), createSlot('Bea')]));
     type('9.1');
     await click('Weiter');
-    expect(heading()).toBe('Anna Frei');
-    expect(screen.getByText('Keine Antwort vom Server')).toBeVisible();
-    expect(localStorage.getItem(`grades:${LINK}`)).toContain('9.1');
-
-    await click('Trotzdem weiter');
     expect(heading()).toBe('Bea Frei');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(localStorage.getItem(`grades:${LINK}`)).toContain('9.1');
+    const segment = screen.getByRole('progressbar').firstElementChild;
+    expect(segment).toHaveClass('bg-warning');
+    expect(segment).toHaveAttribute('title', 'Noch nicht an den Server gesendet');
     type('9.5');
-    expect(screen.getByText('1 Note ist noch nicht gespeichert')).toBeVisible();
 
     send.mockImplementation(saves);
     await act(() => vi.advanceTimersByTimeAsync(5_000));
-    expect(screen.queryByText('1 Note ist noch nicht gespeichert')).toBeNull();
+    expect(segment).toHaveClass('bg-success');
+    expect(segment).not.toHaveAttribute('title');
     expect(localStorage.getItem(`grades:${LINK}`)).not.toContain('Anna');
     // The other one was not submitted yet.
     expect(input()).toHaveValue('9.5');
@@ -334,6 +348,7 @@ describe('a lost connection', () => {
     fireEvent.click(screen.getAllByRole('button', { name: /Anna Frei/ })[0]);
     type('9');
     await click('Weiter');
+    fireEvent.click(screen.getAllByRole('button', { name: /Anna Frei/ })[0]);
     type('8.5');
     expect(screen.getByText('Noch nicht gespeichert')).toBeVisible();
     send.mockImplementation(saves);
@@ -347,8 +362,8 @@ describe('a lost connection', () => {
     setup(createData([createSlot('Anna'), createSlot('Bea')]));
     type('9.1');
     await click('Weiter');
+    fireEvent.click(screen.getAllByRole('button', { name: /Anna Frei/ })[0]);
     show(createData([createSlot('Anna', { grade: grade(9100) }), createSlot('Bea')]));
-    expect(screen.queryByText('Keine Antwort vom Server')).toBeNull();
     expect(screen.getByText('Gespeichert: 9.10')).toBeVisible();
   });
 
@@ -357,6 +372,7 @@ describe('a lost connection', () => {
     setup(createData([createSlot('Anna'), createSlot('Bea')]));
     type('9.1');
     await click('Weiter');
+    fireEvent.click(screen.getAllByRole('button', { name: /Anna Frei/ })[0]);
     type('8.1');
     show(createData([createSlot('Anna', { grade: grade(9100) }), createSlot('Bea')]));
     expect(screen.getByText('Gespeichert ist 9.10. Deine Eingabe: 8.10.')).toBeVisible();
@@ -383,7 +399,6 @@ describe('a lost connection', () => {
     setup(createData([createSlot('Anna'), createSlot('Bea')]));
     type('9.1');
     await click('Weiter');
-    await click('Trotzdem weiter');
     show(createData([createSlot('Anna'), createSlot('Bea', { withdrawn: true })]));
     await click('Kontrolle');
     expect(heading()).toBe('Kontrolle');
@@ -436,9 +451,7 @@ describe('changes from elsewhere', () => {
       }),
     );
     expect(screen.getByText(/Abteilung 1 wurde gestoppt/)).toBeVisible();
-    expect(screen.queryByText(/Anna Frei:/)).toBeNull();
-    await click('Anzeigen');
-    expect(screen.getByText(/Anna Frei:/)).toHaveTextContent('Anna Frei: 9.10');
+    expect(localStorage.getItem(`grades:${LINK}`)).toContain('9.1');
     show(data);
     expect(input()).toHaveValue('9.1');
   });
@@ -459,14 +472,9 @@ describe('changes from elsewhere', () => {
     show(createData(saved, { currentRound: 1 }));
     // At the starter, as it was being typed, and above what comes next.
     expect(screen.getByText('Gespeichert ist 9.10. Deine Eingabe: 9.60.')).toBeVisible();
-    await click('Zurück');
-    expect(heading()).toBe('Pause');
-    const alert = screen.getByRole('alert');
-    expect(alert).toHaveTextContent('Anna Frei: 9.60');
-    expect(alert).toHaveTextContent('gespeichert ist 9.10');
     await click('Meine Eingabe speichern');
     expect(bodies()).toMatchObject([{ grade: { value: 9600 }, version: 1 }]);
-    expect(screen.queryByRole('alert')).toBeNull();
+    expect(heading()).toBe('Pause');
   });
 
   it('lets the judge grade a starter that was added to a confirmed round', async () => {

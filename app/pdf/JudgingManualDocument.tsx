@@ -71,7 +71,7 @@ export function JudgingManualDocument({
             </Section>
             <Section title={t('pdf:manual.changes')}>
               <Text>{t('pdf:manual.changes1')}</Text>
-              <Text>{t('pdf:manual.changes2', { continue: t('judging:save.continue') })}</Text>
+              <Text>{t('pdf:manual.changes2')}</Text>
             </Section>
           </Page>
         );

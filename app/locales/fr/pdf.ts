@@ -165,6 +165,6 @@ export default {
     changes1:
       'Si quelqu’un s’ajoute ou est forfait, un message apparaît. Les personnes forfait restent tracées dans la liste et n’ont pas besoin de note.',
     changes2:
-      'En cas d’interruption de la connexion, ta saisie reste conservée sur l’appareil et est envoyée automatiquement dès le retour de la connexion. Avec «{{continue}}», tu peux continuer à noter. Ne recharge pas la page sans connexion.',
+      'En cas d’interruption de la connexion, ta saisie reste conservée sur l’appareil et est envoyée automatiquement dès le retour de la connexion. Tu peux simplement continuer à noter: les notes pas encore envoyées apparaissent en jaune, les notes non valables en rouge. Ne recharge pas la page sans connexion.',
   },
 } satisfies Translation<typeof de>;

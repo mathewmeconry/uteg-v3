@@ -4,6 +4,7 @@ import { Badge } from '~/components/ui/badge';
 import { categoryName } from '~/lib/categoryName';
 import { formatEntered } from '~/lib/domain/gradeInput';
 import { cn } from '~/lib/utils';
+import { gradeIssue } from './gradeIssue';
 import { fullName, type TabletSlot } from './types';
 
 /** The starting order of a round. With `onSelect` a starter can be opened. */
@@ -30,9 +31,10 @@ export function StarterList({
     <ol className="flex flex-col gap-1">
       {slots.map((slot, index) => {
         const isCurrent = slot.entryId === currentId;
-        const { saved, isDirty, isWaiting, evaluated } = drafts.get(slot);
-        // Submitted and waiting for the connection.
-        const grade = isWaiting ? evaluated.grade : saved;
+        const state = drafts.get(slot);
+        const issue = gradeIssue(state, t);
+        // Also what is not sent yet.
+        const grade = state.isDirty && !state.isConflict ? state.evaluated.grade : state.saved;
         const content = (
           <>
             <span className="figure w-7 shrink-0 text-right text-muted-foreground">
@@ -47,12 +49,26 @@ export function StarterList({
             {slot.withdrawn ? (
               <span className="text-sm text-muted-foreground">{t('withdrawn')}</span>
             ) : (
-              <span className={cn('figure text-xl', isDirty && 'text-destructive')}>
+              <span
+                title={issue?.title}
+                className={cn(
+                  'figure text-xl',
+                  issue &&
+                    (issue.isError
+                      ? 'text-destructive'
+                      : 'text-warning-foreground dark:text-warning'),
+                )}
+              >
                 {grade && formatEntered(grade.value)}
-                {showMissing && !grade && (
+                {showMissing && !grade && !issue && (
                   <Badge variant="destructive">{t('review.missing')}</Badge>
                 )}
-                {isDirty && <span aria-label={t('save.unsaved')}> •</span>}
+                {issue && (
+                  <span role="img" aria-label={issue.title}>
+                    {' '}
+                    •
+                  </span>
+                )}
               </span>
             )}
           </>

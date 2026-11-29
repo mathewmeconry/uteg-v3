@@ -164,6 +164,6 @@ export default {
     changes1:
       'When someone is added or withdrawn, a notice appears. Withdrawn starters stay in the list, struck through, and need no grade.',
     changes2:
-      'If the connection is lost, your input is kept on the device and sent by itself when the connection is back. With “{{continue}}” you can go on judging. Do not reload the page without a connection.',
+      'If the connection is lost, your input is kept on the device and sent by itself when the connection is back. You can simply go on judging: grades not sent yet appear in yellow, invalid grades in red. Do not reload the page without a connection.',
   },
 } satisfies Translation<typeof de>;

@@ -162,6 +162,6 @@ export default {
     changes1:
       'Kommt jemand dazu oder wird jemand abgemeldet, erscheint ein Hinweis. Abgemeldete bleiben durchgestrichen in der Liste und brauchen keine Note.',
     changes2:
-      'Bei einem Unterbruch der Verbindung bleibt deine Eingabe auf dem Gerät gesichert und wird automatisch gesendet, sobald die Verbindung zurück ist. Mit «{{continue}}» kannst du weiterwerten. Lade die Seite ohne Verbindung nicht neu.',
+      'Bei einem Unterbruch der Verbindung bleibt deine Eingabe auf dem Gerät gesichert und wird automatisch gesendet, sobald die Verbindung zurück ist. Du kannst einfach weiterwerten: Noten, die noch nicht gesendet sind, erscheinen gelb, ungültige Noten rot. Lade die Seite ohne Verbindung nicht neu.',
   },
 };
