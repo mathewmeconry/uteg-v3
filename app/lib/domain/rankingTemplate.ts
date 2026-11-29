@@ -28,7 +28,7 @@ export const rankingTemplateSchema = z.object({
       lastname: z.boolean().default(true),
       club: z.boolean().default(true),
       location: z.boolean().default(false),
-      birthYear: z.boolean().default(true),
+      birthYear: z.boolean().default(false),
       apparatus: z.boolean().default(true),
       total: z.boolean().default(true),
       award: z.boolean().default(true),

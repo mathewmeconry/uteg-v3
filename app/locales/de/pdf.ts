@@ -82,7 +82,9 @@ export default {
   assignments: {
     title: 'Kategorien',
     hint: 'Ranglisten dieser Kategorien werden mit der Vorlage gedruckt, die übrigen mit der Standardvorlage. Wird sofort gespeichert.',
-    of: 'bei «{{name}}»',
+    hintNew:
+      'Ranglisten dieser Kategorien werden mit der Vorlage gedruckt, die übrigen mit der Standardvorlage.',
+    of: 'Vorlage «{{name}}»',
     moved: '{{category}} war bei «{{name}}» und gehört jetzt zu dieser Vorlage.',
   },
   cover: {

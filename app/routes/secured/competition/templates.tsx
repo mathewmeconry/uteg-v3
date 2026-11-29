@@ -115,6 +115,12 @@ export async function action({ request, context }: Route.ActionArgs) {
   const page = `/competitions/${id}/templates`;
   const templateId = z.string().min(1).safeParse(formData.get('id')).data;
 
+  function enqueueMovedToast(group: { sex: Sex; category: string }, previous: string) {
+    const category = `${categoryName(group.category, t)} ${t(`pdf:sex.${group.sex}`)}`;
+    const message = t('pdf:assignments.moved', { category, name: previous });
+    enqueueToast(context, { type: 'info', message });
+  }
+
   try {
     switch (formData.get('intent')) {
       case 'save': {
@@ -145,8 +151,13 @@ export async function action({ request, context }: Route.ActionArgs) {
           enqueueToast(context, { type: 'success', message: t('pdf:templates.saved') });
           return redirect(`${page}?template=${templateId}`);
         }
+        const groups = formData.getAll('group').map((group) => parseRankingGroup(String(group)));
         const created = await createRankingTemplate(id, values);
         enqueueToast(context, { type: 'success', message: t('pdf:templates.created') });
+        for (const group of groups) {
+          const previous = await assignTemplate(id, created.id, group);
+          if (previous !== null) enqueueMovedToast(group, previous);
+        }
         return redirect(`${page}?template=${created.id}`);
       }
 
@@ -170,11 +181,7 @@ export async function action({ request, context }: Route.ActionArgs) {
             return { errors: undefined };
           }
           const previous = await assignTemplate(id, templateId, group);
-          if (previous !== null) {
-            const category = `${categoryName(group.category, t)} ${t(`pdf:sex.${group.sex}`)}`;
-            const message = t('pdf:assignments.moved', { category, name: previous });
-            enqueueToast(context, { type: 'info', message });
-          }
+          if (previous !== null) enqueueMovedToast(group, previous);
           return { errors: undefined };
         } catch (error) {
           return data({ error: domainErrorMessage(error, t) }, 400);
@@ -431,10 +438,14 @@ function TemplateEditor({
   const formId = useId();
   const [name, setName] = useState(saved.name);
   const [options, setOptions] = useState<RankingTemplateOptions>(saved.options);
+  // Only for a new template, a saved one assigns them at once.
+  const [groups, setGroups] = useState<string[]>([]);
   const isValid = rankingTemplateSchema.safeParse(options).success;
   // Saving trims the name.
   const isDirty =
-    name.trim() !== saved.name || JSON.stringify(options) !== JSON.stringify(saved.options);
+    name.trim() !== saved.name ||
+    JSON.stringify(options) !== JSON.stringify(saved.options) ||
+    groups.length > 0;
 
   useEffect(() => {
     onDirtyChange(isDirty);
@@ -456,15 +467,16 @@ function TemplateEditor({
           error={errors.name}
         />
         <CoverSection template={template} options={options} onChange={setOptions} />
-        {template && (
-          <AssignmentSection
-            templateId={template.id}
-            templates={templates}
-            categories={categories}
-          />
-        )}
+        <AssignmentSection
+          target={template ? { templateId: template.id } : { groups, onChange: setGroups }}
+          templates={templates}
+          categories={categories}
+        />
         <Form id={formId} method="post" className="grid grid-cols-1 content-start gap-3">
           {template && <input type="hidden" name="id" value={template.id} />}
+          {groups.map((group) => (
+            <input key={group} type="hidden" name="group" value={group} />
+          ))}
           <input type="hidden" name="options" value={JSON.stringify(options)} />
           <TemplateFields options={options} onChange={setOptions} />
           <FormActions>

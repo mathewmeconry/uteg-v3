@@ -10,13 +10,16 @@ import { Section } from './TemplateFields';
 type Assignment = { sex: Sex; category: string };
 type Template = { id: string; name: string; assignments: Assignment[] };
 
-/** The categories whose rankings use the template. Changes are saved at once. */
+/**
+ * The categories whose rankings use the template. Changes of a saved template are saved at once,
+ * a new one keeps them in `groups` until it is created.
+ */
 export function AssignmentSection({
-  templateId,
+  target,
   templates,
   categories,
 }: {
-  templateId: string;
+  target: { templateId: string } | { groups: string[]; onChange: (groups: string[]) => void };
   templates: Template[];
   categories: Record<Sex, string[]>;
 }) {
@@ -24,7 +27,9 @@ export function AssignmentSection({
   const sexes = useSexes();
   return (
     <Section title={t('assignments.title')}>
-      <p className="text-sm text-muted-foreground">{t('assignments.hint')}</p>
+      <p className="text-sm text-muted-foreground">
+        {'templateId' in target ? t('assignments.hint') : t('assignments.hintNew')}
+      </p>
       <div className="grid grid-cols-1 gap-4">
         {sexes.map((sex) => (
           <div key={sex} role="group" aria-label={t(`sex.${sex}`)} className="min-w-0">
@@ -32,16 +37,34 @@ export function AssignmentSection({
               {t(`sex.${sex}`)}
             </p>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {categories[sex].map((category) => (
-                <AssignmentField
-                  key={category}
-                  templateId={templateId}
-                  assignment={{ sex, category }}
-                  owner={templates.find(({ assignments }) =>
-                    assignments.some((item) => item.sex === sex && item.category === category),
-                  )}
-                />
-              ))}
+              {categories[sex].map((category) => {
+                const owner = templates.find(({ assignments }) =>
+                  assignments.some((item) => item.sex === sex && item.category === category),
+                );
+                if ('templateId' in target) {
+                  return (
+                    <AssignmentField
+                      key={category}
+                      templateId={target.templateId}
+                      assignment={{ sex, category }}
+                      owner={owner}
+                    />
+                  );
+                }
+                const { groups, onChange } = target;
+                const group = `${sex}:${category}`;
+                return (
+                  <AssignmentCheckbox
+                    key={category}
+                    category={category}
+                    owner={owner}
+                    checked={groups.includes(group)}
+                    onCheckedChange={(next) =>
+                      onChange(next ? [...groups, group] : groups.filter((item) => item !== group))
+                    }
+                  />
+                );
+              })}
             </div>
           </div>
         ))}
@@ -60,11 +83,46 @@ function AssignmentField({
   /** The template that has the category. */
   owner: Template | undefined;
 }) {
-  const { t } = useTranslation('pdf');
   // Each has its own, so that quick clicks don't cancel each other.
   const { submit, pending, formData } = useActionFetcher();
   const checked = formData ? formData.get('intent') === 'assign' : owner?.id === templateId;
 
+  return (
+    <AssignmentCheckbox
+      category={category}
+      owner={owner?.id === templateId ? undefined : owner}
+      checked={checked}
+      pending={pending}
+      onCheckedChange={(next) => {
+        if (pending) return;
+        void submit(
+          {
+            intent: next ? 'assign' : 'unassign',
+            id: templateId,
+            group: `${sex}:${category}`,
+          },
+          { method: 'post' },
+        );
+      }}
+    />
+  );
+}
+
+function AssignmentCheckbox({
+  category,
+  owner,
+  checked,
+  pending = false,
+  onCheckedChange,
+}: {
+  category: string;
+  /** Another template that has the category. */
+  owner: Template | undefined;
+  checked: boolean;
+  pending?: boolean;
+  onCheckedChange: (checked: boolean) => void;
+}) {
+  const { t } = useTranslation('pdf');
   return (
     <Label className="min-h-11 min-w-0 cursor-pointer rounded-md border border-input bg-card px-3 py-1 leading-tight hover:bg-accent has-data-[state=checked]:border-primary has-data-[state=checked]:bg-accent">
       <Checkbox
@@ -72,22 +130,12 @@ function AssignmentField({
         // Not disabled, that would drop the focus.
         aria-disabled={pending}
         className="aria-disabled:opacity-50"
-        onCheckedChange={(next) => {
-          if (pending) return;
-          void submit(
-            {
-              intent: next === true ? 'assign' : 'unassign',
-              id: templateId,
-              group: `${sex}:${category}`,
-            },
-            { method: 'post' },
-          );
-        }}
+        onCheckedChange={(next) => onCheckedChange(next === true)}
       />
       <span className="min-w-0">
         {categoryName(category, t)}
-        {owner && owner.id !== templateId && (
-          <span className="block truncate text-xs font-normal text-muted-foreground">
+        {owner && (
+          <span className="block text-xs font-normal wrap-anywhere text-muted-foreground">
             {t('assignments.of', { name: owner.name })}
           </span>
         )}
