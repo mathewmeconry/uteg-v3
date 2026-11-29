@@ -12,9 +12,6 @@ export type Shown = {
   steps: Readonly<Record<string, { count: number; since: number }>>;
 };
 
-/** The choices for how long every grade can be read, set per display. */
-export const HOLD_SECONDS = [5, 10, 15, 20, 30, 45, 60] as const;
-
 /** The grades in the order of the starters, up to the first one without. */
 export function countGrades(slots: readonly Slot[]) {
   const starters = slots.filter(({ withdrawn }) => !withdrawn);

@@ -6,9 +6,10 @@ import { DomainError } from '~/lib/errors';
 export async function action({ request, params: { linkId } }: Route.ActionArgs) {
   const link = await resolveAccess(request, linkId, 'DISPLAY');
   if (!link) return new Response(null, { status: 403 });
-  const seconds = Number((await request.formData()).get('holdSeconds'));
+  const formData = await request.formData().catch(() => null);
+  if (!formData) return new Response(null, { status: 400 });
   try {
-    await setDisplayHold(link.competitionId, link.id, seconds);
+    await setDisplayHold(link.competitionId, link.id, Number(formData.get('holdSeconds')));
   } catch (error) {
     if (error instanceof DomainError) return new Response(null, { status: 400 });
     throw error;

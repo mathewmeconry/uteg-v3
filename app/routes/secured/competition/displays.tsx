@@ -5,7 +5,6 @@ import { z } from 'zod';
 import type { Route } from './+types/displays';
 import { ConfirmDialog } from '~/components/ConfirmDialog';
 import { ConnectionBadge } from '~/components/ConnectionBadge';
-import { HOLD_SECONDS } from '~/components/display/displayState';
 import { CopyButton } from '~/components/CopyButton';
 import { EmptyState } from '~/components/EmptyState';
 import { CreateDisplayDialog, QrDialog } from '~/components/links/DisplayDialogs';
@@ -28,6 +27,7 @@ import {
   resetToken,
   setDisplayHold,
 } from '~/lib/access.server';
+import { HOLD_SECONDS } from '~/lib/domain/displayHold';
 import { actionError } from '~/lib/domainErrors.server';
 import { parseForm } from '~/lib/forms.server';
 import { safeClientAction } from '~/lib/safeClientAction';

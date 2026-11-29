@@ -1,6 +1,5 @@
 import { AArrowDownIcon, AArrowUpIcon, SlidersHorizontalIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { HOLD_SECONDS } from '~/components/display/displayState';
 import { ThemeItems } from '~/components/ThemeItems';
 import { Button } from '~/components/ui/button';
 import {
@@ -14,6 +13,7 @@ import {
   DropdownMenuTrigger,
 } from '~/components/ui/dropdown-menu';
 import { FONT_SCALES } from '~/hooks/useFontScale';
+import { HOLD_SECONDS } from '~/lib/domain/displayHold';
 import { LANGUAGES } from '~/locales';
 
 /** Font size, language and theme of a tablet or display, for its ink header. */

@@ -1,9 +1,9 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createCookie } from 'react-router';
-import { HOLD_SECONDS } from '~/components/display/displayState';
 import type { AccessKind, AccessLink } from '~/generated/prisma/client';
 import { getContestsApparatus } from '~/modules/registry';
 import { WRONG_KEY_HEADER } from './access';
+import { HOLD_SECONDS } from './domain/displayHold';
 import { APP_ORIGIN } from './env.server';
 import { DomainError } from './errors';
 import { publish } from './events.server';

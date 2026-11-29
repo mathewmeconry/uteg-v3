@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { data } from 'react-router';
+import { data, useRevalidator } from 'react-router';
 import type { Route } from './+types/display';
 import { AccessGate } from '~/components/AccessGate';
 import { ConnectionBadge } from '~/components/ConnectionBadge';
@@ -59,24 +59,26 @@ export default function Display({ loaderData, params: { linkId } }: Route.Compon
   const stream = useLiveUpdates(`/api/display/${linkId}/events`);
   const status = useIsOnline() ? stream : 'lost';
   const { scale, change } = useFontScale('display-font-scale');
-  // Shown at once, until the event of the change has reloaded the saved one.
-  const [chosenHold, setChosenHold] = useState<{ seconds: number; from: number } | null>(null);
-  const hold = chosenHold?.from === holdSeconds ? chosenHold.seconds : holdSeconds;
+  const { revalidate } = useRevalidator();
+  // Shown at once, until the saved one is loaded.
+  const [chosenHold, setChosenHold] = useState<number | null>(null);
+  const hold = chosenHold ?? holdSeconds;
   const shown = useShown(loaderData, hold * 1000);
   const isExpired = useIsExpired(hidesInMs);
   useWakeLock();
 
   function changeHold(seconds: number) {
-    setChosenHold({ seconds, from: holdSeconds });
+    setChosenHold(seconds);
     fetch(`/api/display/${linkId}/hold`, {
       method: 'POST',
       body: new URLSearchParams({ holdSeconds: String(seconds) }),
       referrerPolicy: 'same-origin',
     })
-      .then((response) => {
-        if (!response.ok) setChosenHold(null);
+      .then(async (response) => {
+        if (response.ok) await revalidate();
       })
-      .catch(() => setChosenHold(null));
+      .catch(() => {})
+      .finally(() => setChosenHold(null));
   }
 
   const isWaiting = apparatus.length === 0 || isExpired;
