@@ -11,7 +11,7 @@ import { createRateLimit } from './rateLimit.server';
  * Per user, for invitations and the mails to added members. Anyone can create a competition, so
  * this could send mails to strangers.
  */
-export const mayInvite = createRateLimit({ windowMs: 60 * 60_000, max: 30 });
+export const mayMailMembers = createRateLimit({ windowMs: 60 * 60_000, max: 30 });
 
 /** Addresses without an account that become members once they have one. */
 export function listInvitations(competitionId: string) {
