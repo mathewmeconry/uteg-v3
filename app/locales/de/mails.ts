@@ -27,9 +27,9 @@ export default {
     note: 'Sobald du die Adresse bestätigt hast, siehst du den Wettkampf.',
   },
   added: {
-    subject: 'Du arbeitest beim Wettkampf «{{competition}}» mit',
-    title: 'Du arbeitest beim Wettkampf «{{competition}}» mit',
-    text: '{{inviter}} hat dich in UTEG zum Wettkampf hinzugefügt. Du findest ihn ab sofort in deiner Übersicht.',
+    subject: 'Du wurdest zum Wettkampf «{{competition}}» hinzugefügt',
+    title: 'Du wurdest zum Wettkampf «{{competition}}» hinzugefügt',
+    text: '{{inviter}} hat dich hinzugefügt, damit du in UTEG mitarbeitest. Du findest den Wettkampf ab sofort in deiner Übersicht.',
     button: 'Wettkampf öffnen',
     note: 'Falls du Fragen dazu hast, wende dich an {{inviter}}.',
   },

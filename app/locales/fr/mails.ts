@@ -30,9 +30,9 @@ export default {
     note: 'Tu verras le concours dès que tu auras confirmé l’adresse.',
   },
   added: {
-    subject: 'Tu collabores au concours «{{competition}}»',
-    title: 'Tu collabores au concours «{{competition}}»',
-    text: '{{inviter}} t’a ajouté·e au concours dans UTEG. Tu le trouves dès maintenant dans ton aperçu.',
+    subject: 'Tu as été ajouté·e au concours «{{competition}}»',
+    title: 'Tu as été ajouté·e au concours «{{competition}}»',
+    text: '{{inviter}} t’a ajouté·e pour collaborer dans UTEG. Tu trouves le concours dès maintenant dans ton aperçu.',
     button: 'Ouvrir le concours',
     note: 'Si tu as des questions, adresse-toi à {{inviter}}.',
   },
