@@ -14,15 +14,21 @@ import { Role } from '~/generated/prisma/enums';
 import { useActionErrors } from '~/hooks/useActionFetcher';
 import { useCompetition } from '~/hooks/useCompetition';
 import { getUser } from '~/lib/auth/auth.server';
-import { addMember, changeMemberRole, listMembers, removeMember } from '~/lib/competitions.server';
+import {
+  addMember,
+  changeMemberRole,
+  findUnknownEmails,
+  listMembers,
+  removeMember,
+} from '~/lib/competitions.server';
 import { actionError, domainErrorMessage } from '~/lib/domainErrors.server';
-import { DomainError } from '~/lib/errors';
 import { parseForm } from '~/lib/forms.server';
 import {
   inviteMember,
   listInvitations,
-  mayInvite,
+  mayMailMembers,
   removeInvitation,
+  sendAddedMail,
 } from '~/lib/invitations.server';
 import { logger } from '~/lib/logger.server';
 import { ROLES } from '~/lib/roles';
@@ -59,14 +65,11 @@ export async function action({ request, context }: Route.ActionArgs) {
         }),
       );
       if (errors) return data({ errors }, 400);
-      try {
-        await addMember(id, values);
-      } catch (error) {
-        const isUnknown = error instanceof DomainError && error.code === 'USER_NOT_FOUND';
-        if (!isUnknown) return data({ errors: { email: domainErrorMessage(error, t) } }, 400);
+      const user = getUser(context);
+      const hasAccount = (await findUnknownEmails([values.email])).length === 0;
 
-        const user = getUser(context);
-        if (!mayInvite(user.id)) {
+      if (!hasAccount) {
+        if (!mayMailMembers(user.id)) {
           return data({ errors: { email: t('errors.tooManyRequests') } }, 429);
         }
         try {
@@ -82,6 +85,14 @@ export async function action({ request, context }: Route.ActionArgs) {
         enqueueToast(context, { type: 'success', message: t('settings:members.invited') });
         return redirect('.');
       }
+
+      try {
+        await addMember(id, values);
+      } catch (error) {
+        return data({ errors: { email: domainErrorMessage(error, t) } }, 400);
+      }
+      // Over the limit the member is still added, only without a mail.
+      if (mayMailMembers(user.id)) await sendAddedMail({ id, name }, values.email, user.email);
       enqueueToast(context, { type: 'success', message: t('settings:members.added') });
       return redirect('.');
     }

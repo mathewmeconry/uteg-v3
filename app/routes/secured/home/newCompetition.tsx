@@ -14,7 +14,7 @@ import { createCompetition, findUnknownEmails } from '~/lib/competitions.server'
 import { domainErrorMessage } from '~/lib/domainErrors.server';
 import { DomainError } from '~/lib/errors';
 import { parseForm, type FieldErrors } from '~/lib/forms.server';
-import { inviteMember, mayInvite } from '~/lib/invitations.server';
+import { inviteMember, mayMailMembers, sendAddedMail } from '~/lib/invitations.server';
 import { logger } from '~/lib/logger.server';
 import type { ServerT } from '~/locales';
 import { getT } from '~/middlewares/i18n.server';
@@ -74,7 +74,7 @@ export async function action({ request, context }: Route.ActionArgs) {
 
   const failed = [];
   for (const member of members.data.filter(({ email }) => unknownEmails.includes(email))) {
-    if (!mayInvite(user.id)) {
+    if (!mayMailMembers(user.id)) {
       failed.push(member.email);
       continue;
     }
@@ -87,6 +87,10 @@ export async function action({ request, context }: Route.ActionArgs) {
       logger.error(error, 'Invitation could not be sent');
       failed.push(member.email);
     }
+  }
+  // After the invitations, which are useless without their mail. Over the limit only the mail is skipped.
+  for (const { email } of members.data.filter(({ email }) => !unknownEmails.includes(email))) {
+    if (mayMailMembers(user.id)) await sendAddedMail(competition, email, user.email);
   }
   if (failed.length > 0) {
     const message = t('competition:wizard.invitesFailed', { emails: failed.join(', ') });

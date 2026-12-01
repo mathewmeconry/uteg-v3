@@ -15,7 +15,7 @@ describe.each(LANGUAGES)('mails in %s', (language) => {
     expect(mail.html).toContain(`lang="${language}"`);
   });
 
-  it.each(['reset', 'existing'] as const)('link to the page: %s', async (name) => {
+  it.each(['reset', 'existing', 'added'] as const)('link to the page: %s', async (name) => {
     const { html, text } = await createMail(name, language, { url: 'https://uteg.test/x?token=a' });
     expect(html).toContain('href="https://uteg.test/x?token=a"');
     expect(text).toContain('https://uteg.test/x?token=a');
