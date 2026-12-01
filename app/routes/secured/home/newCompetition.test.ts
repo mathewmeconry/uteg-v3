@@ -83,7 +83,7 @@ describe('create competition', () => {
     expect(await prisma.competition.count()).toBe(0);
   });
 
-  it('invites members without an account and names those whose mail failed', async () => {
+  it('invites members without an account, tells the others and names failed mails', async () => {
     const user = await createUser();
     const helper = await createUser({ email: 'helper@example.com' });
     const members = JSON.stringify([
@@ -91,7 +91,7 @@ describe('create competition', () => {
       { email: 'Failed@example.com', role: 'EDITOR' },
       { email: 'new@example.com', role: 'VIEWER' },
     ]);
-    vi.mocked(sendMail).mockRejectedValueOnce(new Error('Resend answered 500'));
+    vi.mocked(sendMail).mockClear().mockRejectedValueOnce(new Error('Resend answered 500'));
     const result = await callRoute(action, { userId: user.id, form: { ...FORM, members } });
     expect(result.status).toBe(302);
     expect(result.toasts).toMatchObject([
@@ -105,7 +105,11 @@ describe('create competition', () => {
       { email: 'failed@example.com', role: 'EDITOR' },
       { email: 'new@example.com', role: 'VIEWER' },
     ]);
-    expect(vi.mocked(sendMail).mock.lastCall![0].to).toBe('new@example.com');
+    expect(vi.mocked(sendMail).mock.calls.map(([{ to, text }]) => [to, text])).toEqual([
+      ['failed@example.com', expect.stringContaining('/register')],
+      ['new@example.com', expect.stringContaining('/register')],
+      ['helper@example.com', expect.stringContaining(`/competitions/${id}`)],
+    ]);
   });
 
   it('limits the invitations and names the others', async () => {

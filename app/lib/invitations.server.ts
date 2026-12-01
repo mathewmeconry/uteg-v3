@@ -1,12 +1,16 @@
-import type { Language } from '~/locales';
+import { isLanguage, type Language } from '~/locales';
 import { normalizeEmail, type MemberInput } from './competitions.server';
 import { publish } from './events.server';
+import { logger } from './logger.server';
 import { sendMail } from './mail.server';
 import { APP_URL, createMail } from './mailTemplate.server';
 import { prisma } from './prisma.server';
 import { createRateLimit } from './rateLimit.server';
 
-/** Per user. Anyone can create a competition, so this could send mails to strangers. */
+/**
+ * Per user, for invitations and the mails to added members. Anyone can create a competition, so
+ * this could send mails to strangers.
+ */
 export const mayInvite = createRateLimit({ windowMs: 60 * 60_000, max: 30 });
 
 /** Addresses without an account that become members once they have one. */
@@ -39,6 +43,27 @@ export async function inviteMember(
     url: `${APP_URL}/register`,
   });
   await sendMail({ to: email, ...mail });
+}
+
+/** Tells someone with an account that they were added. Only logs a failure, they are a member anyway. */
+export async function sendAddedMail(
+  competition: { id: string; name: string },
+  email: string,
+  inviter: string,
+) {
+  try {
+    const to = normalizeEmail(email);
+    const user = await prisma.user.findUnique({ where: { email: to }, select: { language: true } });
+    const language = user?.language;
+    const mail = await createMail('added', isLanguage(language) ? language : 'de', {
+      competition: competition.name,
+      inviter,
+      url: `${APP_URL}/competitions/${competition.id}`,
+    });
+    await sendMail({ to, ...mail });
+  } catch (error) {
+    logger.error(error, 'Mail could not be sent');
+  }
 }
 
 export async function removeInvitation(competitionId: string, id: string) {

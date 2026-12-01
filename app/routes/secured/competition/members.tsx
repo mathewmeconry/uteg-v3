@@ -23,6 +23,7 @@ import {
   listInvitations,
   mayInvite,
   removeInvitation,
+  sendAddedMail,
 } from '~/lib/invitations.server';
 import { logger } from '~/lib/logger.server';
 import { ROLES } from '~/lib/roles';
@@ -82,6 +83,9 @@ export async function action({ request, context }: Route.ActionArgs) {
         enqueueToast(context, { type: 'success', message: t('settings:members.invited') });
         return redirect('.');
       }
+      const user = getUser(context);
+      // Over the limit the member is still added, only without a mail.
+      if (mayInvite(user.id)) await sendAddedMail({ id, name }, values.email, user.email);
       enqueueToast(context, { type: 'success', message: t('settings:members.added') });
       return redirect('.');
     }

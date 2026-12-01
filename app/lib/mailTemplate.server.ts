@@ -3,7 +3,7 @@ import { env } from './env.server';
 import { createI18n } from './i18n';
 import type { Language } from '~/locales';
 
-type MailName = 'code' | 'reset' | 'existing' | 'invitation';
+type MailName = 'code' | 'reset' | 'existing' | 'invitation' | 'added';
 type MailValues = {
   code?: string;
   url?: string;

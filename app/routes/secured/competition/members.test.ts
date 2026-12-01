@@ -47,6 +47,20 @@ describe('members', () => {
     const result = await post({ intent: 'add', email: 'Helper@example.com ', role: 'EDITOR' });
     expect(result.status).toBe(302);
     expect(await roleOf(competition.id, helper.id)).toBe('EDITOR');
+    expect(vi.mocked(sendMail).mock.lastCall![0]).toMatchObject({
+      to: 'helper@example.com',
+      subject: expect.stringContaining(competition.name),
+      text: expect.stringContaining(`/competitions/${competition.id}`),
+    });
+  });
+
+  it('adds a member whose mail could not be sent', async () => {
+    const { competition, post } = await setup();
+    const helper = await createUser({ email: 'helper@example.com' });
+    vi.mocked(sendMail).mockRejectedValueOnce(new Error('Resend answered 500'));
+    const { toasts } = await post({ intent: 'add', email: 'helper@example.com', role: 'VIEWER' });
+    expect(toasts).toMatchObject([{ type: 'success' }]);
+    expect(await roleOf(competition.id, helper.id)).toBe('VIEWER');
   });
 
   it.each([

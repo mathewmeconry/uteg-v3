@@ -26,4 +26,11 @@ export default {
     button: 'Konto erstellen',
     note: 'Sobald du die Adresse bestätigt hast, siehst du den Wettkampf.',
   },
+  added: {
+    subject: 'Du arbeitest beim Wettkampf «{{competition}}» mit',
+    title: 'Du arbeitest beim Wettkampf «{{competition}}» mit',
+    text: '{{inviter}} hat dich in UTEG zum Wettkampf hinzugefügt. Du findest ihn ab sofort in deiner Übersicht.',
+    button: 'Wettkampf öffnen',
+    note: 'Falls du Fragen dazu hast, wende dich an {{inviter}}.',
+  },
 };

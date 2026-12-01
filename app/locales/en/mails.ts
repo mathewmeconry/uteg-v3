@@ -29,4 +29,11 @@ export default {
     button: 'Create account',
     note: 'You see the competition as soon as you have confirmed the address.',
   },
+  added: {
+    subject: 'You work on the competition “{{competition}}”',
+    title: 'You work on the competition “{{competition}}”',
+    text: '{{inviter}} added you to the competition in UTEG. You find it in your overview from now on.',
+    button: 'Open competition',
+    note: 'If you have questions about it, ask {{inviter}}.',
+  },
 } satisfies Translation<typeof de>;
