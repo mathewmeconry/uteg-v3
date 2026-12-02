@@ -1,6 +1,7 @@
 import { useId, useRef, type KeyboardEvent, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Input } from '~/components/ui/input';
+import { ToggleGroup, ToggleGroupItem } from '~/components/ui/toggle-group';
 import { formatEntered, type EvaluatedFields, type GradeFields } from '~/lib/domain/gradeInput';
 import { cn } from '~/lib/utils';
 import type { InputRule } from '~/modules/types';
@@ -18,6 +19,7 @@ export function GradeInputs({
   compact = false,
   showRequired = false,
   disabled = false,
+  choices,
   firstInput,
   onChange,
   onSubmit,
@@ -33,6 +35,8 @@ export function GradeInputs({
   /** Missing values are only errors after trying to save. */
   showRequired?: boolean;
   disabled?: boolean;
+  /** Values to pick with one tap, for each attempt or the grade alone. */
+  choices?: number[][];
   firstInput?: RefObject<HTMLInputElement | null>;
   onChange: (fields: GradeFields) => void;
   onSubmit: () => void;
@@ -100,12 +104,50 @@ export function GradeInputs({
         // A label that wraps must not push its field below the others in the same line.
         large ? 'items-stretch gap-4' : cn('items-start', compact ? 'gap-1' : 'gap-2'),
         // Attempts and the final grade stay next to each other, errors go below.
-        compact && count > 0 && 'w-57',
+        compact && count > 0 && !choices && 'w-57',
       )}
     >
       {controls.map((control, position) => {
         const error = shownError(control.error);
         const errorId = large ? lineId : `${id}-${control.key}-error`;
+        const options = control.readOnly ? [] : (choices?.[control.index] ?? []).map(formatEntered);
+        const input = (
+          <Input
+            ref={position === 0 ? firstInput : undefined}
+            id={`${id}-${control.key}`}
+            type="text"
+            inputMode="decimal"
+            enterKeyHint={control.index < count - 1 ? 'next' : 'send'}
+            autoComplete="off"
+            value={control.value}
+            placeholder={
+              large
+                ? undefined
+                : compact
+                  ? control.index < count
+                    ? `${control.index + 1}.`
+                    : count > 0
+                      ? t('input.grade')
+                      : undefined
+                  : control.label
+            }
+            readOnly={control.readOnly}
+            tabIndex={control.readOnly ? -1 : undefined}
+            disabled={disabled || control.disabled}
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? errorId : undefined}
+            className={cn(
+              'tabular-nums',
+              large
+                ? 'h-20 px-0 text-center text-5xl font-bold md:text-5xl'
+                : cn('h-9 text-right text-base md:text-base', compact ? 'w-18 px-2' : 'w-24'),
+              control.readOnly && 'bg-muted font-bold',
+              options.length > 0 && 'rounded-l-none',
+            )}
+            onChange={(event) => control.onChange(event.target.value)}
+            onKeyDown={(event) => onKeyDown(event, control.index)}
+          />
+        );
         return (
           <div
             key={control.key}
@@ -122,40 +164,32 @@ export function GradeInputs({
               {control.label}
               {!large && ` ${name}`}
             </label>
-            <Input
-              ref={position === 0 ? firstInput : undefined}
-              id={`${id}-${control.key}`}
-              type="text"
-              inputMode="decimal"
-              enterKeyHint={control.index < count - 1 ? 'next' : 'send'}
-              autoComplete="off"
-              value={control.value}
-              placeholder={
-                large
-                  ? undefined
-                  : compact
-                    ? control.index < count
-                      ? `${control.index + 1}.`
-                      : count > 0
-                        ? t('input.grade')
-                        : undefined
-                    : control.label
-              }
-              readOnly={control.readOnly}
-              tabIndex={control.readOnly ? -1 : undefined}
-              disabled={disabled || control.disabled}
-              aria-invalid={Boolean(error)}
-              aria-describedby={error ? errorId : undefined}
-              className={cn(
-                'tabular-nums',
-                large
-                  ? 'h-20 px-0 text-center text-5xl font-bold md:text-5xl'
-                  : cn('h-9 text-right text-base md:text-base', compact ? 'w-18 px-2' : 'w-24'),
-                control.readOnly && 'bg-muted font-bold',
-              )}
-              onChange={(event) => control.onChange(event.target.value)}
-              onKeyDown={(event) => onKeyDown(event, control.index)}
-            />
+            {options.length > 0 ? (
+              // The likely readings, the selected one in the field, which takes any other.
+              <div className="flex">
+                <ToggleGroup
+                  type="single"
+                  variant="outline"
+                  value={options.includes(control.value) ? control.value : ''}
+                  disabled={disabled || control.disabled}
+                  aria-label={t('input.choices', { label: control.label, name })}
+                  onValueChange={(value) => value && control.onChange(value)}
+                >
+                  {options.map((option) => (
+                    <ToggleGroupItem
+                      key={option}
+                      value={option}
+                      className="h-9 tabular-nums last:rounded-r-none"
+                    >
+                      {option}
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
+                {input}
+              </div>
+            ) : (
+              input
+            )}
             {!large && error && (
               <p
                 id={errorId}

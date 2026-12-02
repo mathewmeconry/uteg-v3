@@ -2,17 +2,20 @@ import jsQR from 'jsqr';
 import { aggregate } from '~/lib/domain/grade';
 import type { InputRule } from '~/modules/types';
 import type { DigitModel } from './digits';
-import { readGrade } from './grade';
+import { readGrade, type ReadGrade } from './grade';
 import type { Gray, ScannedCell } from './sheet';
 
 /** Attempts are written with two decimals, see PLAN.md. */
 const ATTEMPT_PRECISION = 2;
-/** `alternatives` are the next likely values of a grade read alone, to offer when it is unsure. */
+/**
+ * `alternatives` are the next likely values of each value read, the attempts or the grade alone,
+ * to offer when the reading is unsure.
+ */
 export type ReadRow = {
   value?: number;
   attempts?: number[];
   confidence: number;
-  alternatives?: number[];
+  alternatives: number[][];
 };
 
 /** The text of a straightened QR code, or null. */
@@ -40,13 +43,13 @@ export function readRow(
   if (inputRule.attempts === 1) {
     // On sheets with attempts, a starter with one may have written it into either column.
     const written = final.inked ? final : cells.length > 1 && cells[0].inked ? cells[0] : null;
-    return written && readGrade(model, written.image, precision);
+    return written && alone(readGrade(model, written.image, precision));
   }
 
   const attempts = cells.slice(0, inputRule.attempts);
   // Only without any attempt: a final next to missing ones would be saved without those written.
   if (attempts.every(({ inked }) => !inked)) {
-    return final.inked ? readGrade(model, final.image, precision) : null;
+    return final.inked ? alone(readGrade(model, final.image, precision)) : null;
   }
   if (!attempts.every(({ inked }) => inked)) return null;
   const read = attempts.map(({ image }) => readGrade(model, image, ATTEMPT_PRECISION));
@@ -59,5 +62,9 @@ export function readRow(
       confidence = Math.max(confidence, written.confidence);
     }
   }
-  return { attempts: values, confidence };
+  return { attempts: values, confidence, alternatives: read.map((grade) => grade!.alternatives) };
+}
+
+function alone(grade: ReadGrade | null): ReadRow | null {
+  return grade && { ...grade, alternatives: [grade.alternatives] };
 }

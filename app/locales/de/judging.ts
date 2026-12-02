@@ -24,6 +24,7 @@ export default {
   withdrawnText: 'Diese Person wurde abgemeldet und braucht keine Note.',
   input: {
     grade: 'Note',
+    choices: 'Gelesene Werte {{label}} {{name}}',
     attempt: '{{number}}. Versuch',
     final: 'Endnote',
     finalComputed: {
@@ -197,8 +198,6 @@ export default {
     discarded: 'Verworfen',
     later: 'Was du hier nicht übernimmst, bleibt in der Noteneingabe zum Prüfen.',
     toGrading: 'Zur Noteneingabe',
-    alternatives: 'Oder vielleicht:',
-    useAlternative: '{{grade}} für {{name}} eintragen',
   },
   links: {
     intro:

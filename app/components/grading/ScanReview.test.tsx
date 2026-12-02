@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { I18nextProvider } from 'react-i18next';
 import { formatEntered } from '~/lib/domain/gradeInput';
@@ -39,9 +39,9 @@ const RESULT: Extract<ScanResult, { kind: 'done' }> = {
     ],
   },
   readings: [
-    { value: 9350, confidence: 0.95, alternatives: [9850] },
-    { value: 8700, confidence: 0.4, alternatives: [8200, 9700] },
-    { value: 9050, confidence: 0.99 },
+    { value: 9350, confidence: 0.95, alternatives: [[9850]] },
+    { value: 8700, confidence: 0.4, alternatives: [[8200, 9700]] },
+    { value: 9050, confidence: 0.99, alternatives: [[]] },
   ],
   images: [null, null, null],
   scanned: [
@@ -99,14 +99,19 @@ it('saves the corrected readings with the versions they replace', async () => {
 
 it('offers what else an unsure grade may say', async () => {
   const user = setup();
-  const offer = (grade: number, name: string) =>
-    screen.queryByRole('button', { name: `${formatEntered(grade)} für ${name} Frei eintragen` });
   // Anna's is sure.
-  expect(offer(9850, 'Anna')).toBeNull();
-  await user.click(offer(8200, 'Bea')!);
-  // The reading is offered back.
-  expect(offer(8700, 'Bea')).toBeInTheDocument();
-  expect(offer(8200, 'Bea')).toBeNull();
+  expect(screen.queryByRole('radiogroup', { name: 'Gelesene Werte Note Anna Frei' })).toBeNull();
+  const bea = within(screen.getByRole('radiogroup', { name: 'Gelesene Werte Note Bea Frei' }));
+  const option = (grade: number) => bea.getByRole('radio', { name: formatEntered(grade) });
+  // The reading is chosen.
+  expect(option(8700)).toBeChecked();
+  await user.click(option(8200));
+  expect(screen.getByLabelText('Note Bea Frei')).toHaveValue(formatEntered(8200));
+  // Anything else goes into the field.
+  await user.clear(screen.getByLabelText('Note Bea Frei'));
+  await user.type(screen.getByLabelText('Note Bea Frei'), '8,1');
+  expect(option(8700)).not.toBeChecked();
+  await user.click(option(8200));
   await user.click(screen.getByRole('button', { name: '2 Noten übernehmen' }));
   expect(await screen.findAllByText('Gespeichert')).toHaveLength(3);
   expect(saved()).toContainEqual({ entryId: 'bea', value: 8200, version: 3 });

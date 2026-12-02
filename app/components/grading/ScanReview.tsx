@@ -134,14 +134,13 @@ export function ScanReview({ result: { sheet, readings, images, scanned } }: { r
           const name = fullName(row);
           const reading = readings[index];
           const isUnsure = status === 'open' && reading !== null && reading.confidence < SURE;
-          const evaluated = evaluateFields(fields, row.inputRule);
-          // What else it may say, to take with one tap; the reading too, once changed.
-          const choices =
-            isUnsure && reading?.value !== undefined && reading.alternatives
-              ? [reading.value, ...reading.alternatives].filter(
-                  (value) => value !== evaluated.grade?.value,
-                )
-              : [];
+          // Each value read with what else it may say, in the place of its field: the grade alone
+          // comes after the attempts' fields.
+          const choices = !isUnsure
+            ? undefined
+            : reading.attempts
+              ? reading.attempts.map((value, field) => [value, ...reading.alternatives[field]])
+              : [...fields.attempts.map(() => []), [reading.value!, ...reading.alternatives[0]]];
           return (
             // Name, handwriting and fields in the list's columns, so they line up from row to row.
             <li
@@ -157,28 +156,6 @@ export function ScanReview({ result: { sheet, readings, images, scanned } }: { r
                   <span className="flex items-center gap-1 text-xs font-medium text-warning-foreground dark:text-warning">
                     <TriangleAlertIcon aria-hidden className="size-3.5" />
                     {t('grading.scannedUnsure')}
-                  </span>
-                )}
-                {choices.length > 0 && (
-                  <span className="mt-1 flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
-                    {t('scan.alternatives')}
-                    {choices.map((value) => (
-                      <Button
-                        key={value}
-                        size="sm"
-                        variant="outline"
-                        disabled={isSaving}
-                        aria-label={t('scan.useAlternative', { grade: formatEntered(value), name })}
-                        onClick={() =>
-                          update(index, {
-                            fields: toFields({ value, attempts: [] }, row.inputRule),
-                            error: null,
-                          })
-                        }
-                      >
-                        {formatEntered(value)}
-                      </Button>
-                    ))}
                   </span>
                 )}
                 {row.grade && status === 'open' && (
@@ -209,11 +186,12 @@ export function ScanReview({ result: { sheet, readings, images, scanned } }: { r
                 <div className="flex items-center gap-1">
                   <GradeInputs
                     fields={fields}
-                    evaluated={evaluated}
+                    evaluated={evaluateFields(fields, row.inputRule)}
                     rule={row.inputRule}
                     name={name}
                     compact
                     disabled={isSaving}
+                    choices={choices}
                     onChange={(changed) => update(index, { fields: changed, error: null })}
                     onSubmit={() => {}}
                   />

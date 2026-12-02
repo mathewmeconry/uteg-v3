@@ -27,6 +27,7 @@ export default {
   withdrawnText: 'This person was withdrawn and needs no grade.',
   input: {
     grade: 'Grade',
+    choices: 'Values read {{label}} {{name}}',
     attempt: 'Attempt {{number}}',
     final: 'Final grade',
     finalComputed: {
@@ -197,8 +198,6 @@ export default {
     discarded: 'Discarded',
     later: 'What you do not accept here stays in grading to be checked.',
     toGrading: 'To grading',
-    alternatives: 'Or maybe:',
-    useAlternative: 'Fill in {{grade}} for {{name}}',
   },
   links: {
     intro:
