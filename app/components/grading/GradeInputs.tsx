@@ -1,6 +1,14 @@
+import { ChevronDownIcon } from 'lucide-react';
 import { useId, useRef, type KeyboardEvent, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Input } from '~/components/ui/input';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from '~/components/ui/dropdown-menu';
 import { formatEntered, type EvaluatedFields, type GradeFields } from '~/lib/domain/gradeInput';
 import { cn } from '~/lib/utils';
 import type { InputRule } from '~/modules/types';
@@ -18,6 +26,7 @@ export function GradeInputs({
   compact = false,
   showRequired = false,
   disabled = false,
+  choices,
   firstInput,
   onChange,
   onSubmit,
@@ -33,6 +42,11 @@ export function GradeInputs({
   /** Missing values are only errors after trying to save. */
   showRequired?: boolean;
   disabled?: boolean;
+  /**
+   * Values to pick from a menu, for each attempt or the grade alone. Given, every field is wide
+   * enough for the menu's button, so that the fields of a list line up.
+   */
+  choices?: number[][];
   firstInput?: RefObject<HTMLInputElement | null>;
   onChange: (fields: GradeFields) => void;
   onSubmit: () => void;
@@ -42,6 +56,7 @@ export function GradeInputs({
   const container = useRef<HTMLDivElement>(null);
   const count = fields.attempts.length;
   const isDirect = fields.final.trim() !== '';
+  const width = compact ? (choices ? 'w-24' : 'w-18') : choices ? 'w-30' : 'w-24';
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>, index: number) {
     if (event.key !== 'Enter') return;
@@ -100,12 +115,51 @@ export function GradeInputs({
         // A label that wraps must not push its field below the others in the same line.
         large ? 'items-stretch gap-4' : cn('items-start', compact ? 'gap-1' : 'gap-2'),
         // Attempts and the final grade stay next to each other, errors go below.
-        compact && count > 0 && 'w-57',
+        compact && count > 0 && (choices ? 'w-74' : 'w-57'),
       )}
     >
       {controls.map((control, position) => {
         const error = shownError(control.error);
         const errorId = large ? lineId : `${id}-${control.key}-error`;
+        const options = control.readOnly ? [] : (choices?.[control.index] ?? []).map(formatEntered);
+        const input = (
+          <Input
+            ref={position === 0 ? firstInput : undefined}
+            id={`${id}-${control.key}`}
+            type="text"
+            inputMode="decimal"
+            enterKeyHint={control.index < count - 1 ? 'next' : 'send'}
+            autoComplete="off"
+            value={control.value}
+            placeholder={
+              large
+                ? undefined
+                : compact
+                  ? control.index < count
+                    ? `${control.index + 1}.`
+                    : count > 0
+                      ? t('input.grade')
+                      : undefined
+                  : control.label
+            }
+            readOnly={control.readOnly}
+            tabIndex={control.readOnly ? -1 : undefined}
+            disabled={disabled || control.disabled}
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? errorId : undefined}
+            className={cn(
+              'tabular-nums',
+              large
+                ? 'h-20 px-0 text-center text-5xl font-bold md:text-5xl'
+                : cn('h-9 text-right text-base md:text-base', width, compact && 'px-2'),
+              control.readOnly && 'bg-muted font-bold',
+              // Room for the menu's button.
+              options.length > 0 && 'pr-8',
+            )}
+            onChange={(event) => control.onChange(event.target.value)}
+            onKeyDown={(event) => onKeyDown(event, control.index)}
+          />
+        );
         return (
           <div
             key={control.key}
@@ -122,45 +176,37 @@ export function GradeInputs({
               {control.label}
               {!large && ` ${name}`}
             </label>
-            <Input
-              ref={position === 0 ? firstInput : undefined}
-              id={`${id}-${control.key}`}
-              type="text"
-              inputMode="decimal"
-              enterKeyHint={control.index < count - 1 ? 'next' : 'send'}
-              autoComplete="off"
-              value={control.value}
-              placeholder={
-                large
-                  ? undefined
-                  : compact
-                    ? control.index < count
-                      ? `${control.index + 1}.`
-                      : count > 0
-                        ? t('input.grade')
-                        : undefined
-                    : control.label
-              }
-              readOnly={control.readOnly}
-              tabIndex={control.readOnly ? -1 : undefined}
-              disabled={disabled || control.disabled}
-              aria-invalid={Boolean(error)}
-              aria-describedby={error ? errorId : undefined}
-              className={cn(
-                'tabular-nums',
-                large
-                  ? 'h-20 px-0 text-center text-5xl font-bold md:text-5xl'
-                  : cn('h-9 text-right text-base md:text-base', compact ? 'w-18 px-2' : 'w-24'),
-                control.readOnly && 'bg-muted font-bold',
-              )}
-              onChange={(event) => control.onChange(event.target.value)}
-              onKeyDown={(event) => onKeyDown(event, control.index)}
-            />
+            {options.length > 0 ? (
+              // The likely values in a menu at the field, which takes any other.
+              <div className="relative">
+                {input}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      disabled={disabled || control.disabled}
+                      aria-label={t('input.choices', { label: control.label, name })}
+                      className="absolute inset-y-0 right-0 flex w-8 items-center justify-center rounded-r-md text-muted-foreground hover:text-foreground disabled:opacity-50"
+                    >
+                      <ChevronDownIcon aria-hidden className="size-4" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuRadioGroup value={control.value} onValueChange={control.onChange}>
+                      {options.map((option) => (
+                        <DropdownMenuRadioItem key={option} value={option} className="tabular-nums">
+                          {option}
+                        </DropdownMenuRadioItem>
+                      ))}
+                    </DropdownMenuRadioGroup>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            ) : (
+              input
+            )}
             {!large && error && (
-              <p
-                id={errorId}
-                className={cn('text-xs font-medium text-destructive', compact ? 'w-18' : 'w-24')}
-              >
+              <p id={errorId} className={cn('text-xs font-medium text-destructive', width)}>
                 {t(`input.errors.${error}`)}
               </p>
             )}

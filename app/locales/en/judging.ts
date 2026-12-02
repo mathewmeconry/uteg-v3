@@ -27,6 +27,7 @@ export default {
   withdrawnText: 'This person was withdrawn and needs no grade.',
   input: {
     grade: 'Grade',
+    choices: 'Values read {{label}} {{name}}',
     attempt: 'Attempt {{number}}',
     final: 'Final grade',
     finalComputed: {

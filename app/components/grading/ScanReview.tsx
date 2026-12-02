@@ -134,6 +134,13 @@ export function ScanReview({ result: { sheet, readings, images, scanned } }: { r
           const name = fullName(row);
           const reading = readings[index];
           const isUnsure = status === 'open' && reading !== null && reading.confidence < SURE;
+          // Each value read with what else it may say, in the place of its field: the grade alone
+          // comes after the attempts' fields.
+          const choices = !isUnsure
+            ? []
+            : reading.attempts
+              ? reading.attempts.map((value, field) => [value, ...reading.alternatives[field]])
+              : [...fields.attempts.map(() => []), [reading.value!, ...reading.alternatives[0]]];
           return (
             // Name, handwriting and fields in the list's columns, so they line up from row to row.
             <li
@@ -161,7 +168,8 @@ export function ScanReview({ result: { sheet, readings, images, scanned } }: { r
                 <img
                   src={urls[index]}
                   alt={t('grading.scannedImage', { name })}
-                  className="h-10 max-w-full rounded-sm bg-white"
+                  // On phones, its right edge over the last field's: the discard button's width in.
+                  className="h-10 max-w-full rounded-sm bg-white max-sm:mr-10 max-sm:pointer-coarse:mr-12"
                 />
               ) : (
                 <span />
@@ -176,7 +184,8 @@ export function ScanReview({ result: { sheet, readings, images, scanned } }: { r
               ) : status === 'discarded' ? (
                 <Badge variant="outline">{t('scan.discarded')}</Badge>
               ) : (
-                <div className="flex items-center gap-1">
+                // Wrapped on phones, under the handwriting they are read from.
+                <div className="ml-auto flex items-center gap-1 sm:ml-0">
                   <GradeInputs
                     fields={fields}
                     evaluated={evaluateFields(fields, row.inputRule)}
@@ -184,6 +193,7 @@ export function ScanReview({ result: { sheet, readings, images, scanned } }: { r
                     name={name}
                     compact
                     disabled={isSaving}
+                    choices={choices}
                     onChange={(changed) => update(index, { fields: changed, error: null })}
                     onSubmit={() => {}}
                   />

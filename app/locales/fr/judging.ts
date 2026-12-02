@@ -27,6 +27,7 @@ export default {
   withdrawnText: 'Cette personne est forfait et n’a pas besoin de note.',
   input: {
     grade: 'Note',
+    choices: 'Valeurs lues {{label}} {{name}}',
     attempt: 'Saut {{number}}',
     final: 'Note finale',
     finalComputed: {

@@ -24,6 +24,7 @@ export default {
   withdrawnText: 'Diese Person wurde abgemeldet und braucht keine Note.',
   input: {
     grade: 'Note',
+    choices: 'Gelesene Werte {{label}} {{name}}',
     attempt: '{{number}}. Versuch',
     final: 'Endnote',
     finalComputed: {
