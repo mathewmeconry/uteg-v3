@@ -197,6 +197,8 @@ export default {
     discarded: 'Discarded',
     later: 'What you do not accept here stays in grading to be checked.',
     toGrading: 'To grading',
+    alternatives: 'Or maybe:',
+    useAlternative: 'Fill in {{grade}} for {{name}}',
   },
   links: {
     intro:

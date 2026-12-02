@@ -197,6 +197,8 @@ export default {
     discarded: 'Verworfen',
     later: 'Was du hier nicht übernimmst, bleibt in der Noteneingabe zum Prüfen.',
     toGrading: 'Zur Noteneingabe',
+    alternatives: 'Oder vielleicht:',
+    useAlternative: '{{grade}} für {{name}} eintragen',
   },
   links: {
     intro:

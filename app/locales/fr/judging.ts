@@ -199,6 +199,8 @@ export default {
     discarded: 'Rejetée',
     later: 'Ce que tu n’acceptes pas ici reste à vérifier dans la saisie des notes.',
     toGrading: 'Vers la saisie des notes',
+    alternatives: 'Ou peut-être:',
+    useAlternative: 'Inscrire {{grade}} pour {{name}}',
   },
   links: {
     intro:

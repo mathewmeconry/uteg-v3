@@ -58,6 +58,7 @@ describe('readRow', () => {
     expect(readRow(model, [EMPTY, EMPTY, TEN], VAULT)).toEqual({
       value: 10000,
       confidence: expect.any(Number),
+      alternatives: expect.any(Array),
     });
     expect(readRow(model, [EMPTY, EMPTY, EMPTY], VAULT)).toBeNull();
   });
