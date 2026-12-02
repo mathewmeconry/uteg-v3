@@ -183,7 +183,8 @@ export function ScanReview({ result: { sheet, readings, images, scanned } }: { r
               ) : status === 'discarded' ? (
                 <Badge variant="outline">{t('scan.discarded')}</Badge>
               ) : (
-                <div className="flex items-center gap-1">
+                // Wrapped on phones, under the handwriting they are read from.
+                <div className="ml-auto flex items-center gap-1 sm:ml-0">
                   <GradeInputs
                     fields={fields}
                     evaluated={evaluateFields(fields, row.inputRule)}
