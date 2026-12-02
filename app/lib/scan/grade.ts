@@ -475,22 +475,7 @@ function toGlyph(ink: ArrayLike<number>, width: number, group: Blob[]) {
   const scale = GLYPH_BOX / Math.max(boxWidth, boxHeight);
   const scaledWidth = Math.max(1, Math.round(boxWidth * scale));
   const scaledHeight = Math.max(1, Math.round(boxHeight * scale));
-  // Several samples per pixel when shrinking, so thin strokes are not lost.
-  const samples = Math.max(1, Math.ceil(1 / scale));
-  const scaled = new Float32Array(scaledWidth * scaledHeight);
-  for (let y = 0; y < scaledHeight; y++) {
-    for (let x = 0; x < scaledWidth; x++) {
-      let sum = 0;
-      for (let sy = 0; sy < samples; sy++) {
-        for (let sx = 0; sx < samples; sx++) {
-          const sourceX = Math.floor((x + (sx + 0.5) / samples) / scale);
-          const sourceY = Math.floor((y + (sy + 0.5) / samples) / scale);
-          sum += own[Math.min(boxHeight - 1, sourceY) * boxWidth + Math.min(boxWidth - 1, sourceX)];
-        }
-      }
-      scaled[y * scaledWidth + x] = sum / samples ** 2;
-    }
-  }
+  const scaled = resample(own, boxWidth, boxHeight, scale, scaledWidth, scaledHeight);
 
   let mass = 0;
   let massX = 0;
@@ -516,4 +501,70 @@ function toGlyph(ink: ArrayLike<number>, width: number, group: Blob[]) {
   }
   const max = Math.max(...glyph);
   return max > 0 ? glyph.map((value) => value / max) : glyph;
+}
+
+/** Of the digits' height, how much a strip has above them and below, where commas reach. */
+const STRIP_ABOVE = 0.15;
+const STRIP_BELOW = 0.35;
+
+/**
+ * The writing of a cell as one strip `height` pixels high, ink 1: without table lines, upright and
+ * cut to a band around the digits, so the digits are as high in every strip. What a model reads
+ * that takes the whole grade at once, without cutting it into digits. Null when nothing is written.
+ */
+export function strip(cell: Gray, height: number) {
+  const strokes = strokesOf(cell);
+  if (strokes.length === 0) return null;
+  const { ink, width } = upright(strokes, cell.width);
+  const blobs = findBlobs(ink, width);
+  const tallest = Math.max(...blobs.map(({ minY, maxY }) => maxY - minY + 1));
+  const tall = blobs.filter(({ minY, maxY }) => maxY - minY + 1 >= 0.6 * tallest);
+  const top = Math.min(...tall.map(({ minY }) => minY));
+  const bottom = Math.max(...tall.map(({ maxY }) => maxY));
+  const minY = Math.round(top - STRIP_ABOVE * (bottom - top + 1));
+  const maxY = Math.round(bottom + STRIP_BELOW * (bottom - top + 1));
+  // Specks and printed text away from the digits would make the strip wider than the grade.
+  const inBand = blobs.filter((blob) => blob.minY >= minY && blob.maxY <= maxY);
+  const minX = Math.min(...inBand.map((blob) => blob.minX));
+  const maxX = Math.max(...inBand.map((blob) => blob.maxX));
+  const boxWidth = maxX - minX + 1;
+  const boxHeight = maxY - minY + 1;
+  const own = new Float32Array(boxWidth * boxHeight);
+  for (const blob of inBand) {
+    for (const index of blob.pixels) {
+      const x = index % width;
+      const y = (index - x) / width;
+      own[(y - minY) * boxWidth + x - minX] = 1;
+    }
+  }
+  const scale = height / boxHeight;
+  const stripWidth = Math.max(1, Math.round(boxWidth * scale));
+  return { width: stripWidth, data: resample(own, boxWidth, boxHeight, scale, stripWidth, height) };
+}
+
+/** Scales an image, with several samples per pixel when shrinking, so thin strokes are not lost. */
+function resample(
+  image: Float32Array,
+  width: number,
+  height: number,
+  scale: number,
+  scaledWidth: number,
+  scaledHeight: number,
+) {
+  const samples = Math.max(1, Math.ceil(1 / scale));
+  const scaled = new Float32Array(scaledWidth * scaledHeight);
+  for (let y = 0; y < scaledHeight; y++) {
+    for (let x = 0; x < scaledWidth; x++) {
+      let sum = 0;
+      for (let sy = 0; sy < samples; sy++) {
+        for (let sx = 0; sx < samples; sx++) {
+          const sourceX = Math.floor((x + (sx + 0.5) / samples) / scale);
+          const sourceY = Math.floor((y + (sy + 0.5) / samples) / scale);
+          sum += image[Math.min(height - 1, sourceY) * width + Math.min(width - 1, sourceX)];
+        }
+      }
+      scaled[y * scaledWidth + x] = sum / samples ** 2;
+    }
+  }
+  return scaled;
 }
