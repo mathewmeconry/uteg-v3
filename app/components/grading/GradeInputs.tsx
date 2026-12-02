@@ -150,7 +150,7 @@ export function GradeInputs({
                 : cn('h-9 text-right text-base md:text-base', compact ? 'w-18 px-2' : 'w-24'),
               control.readOnly && 'bg-muted font-bold',
               // Room for the menu's button, the value as wide as in the others.
-              options.length > 0 && (compact ? 'w-24 pl-8' : 'w-30 pl-8'),
+              options.length > 0 && (compact ? 'w-24 pr-8' : 'w-30 pr-8'),
             )}
             onChange={(event) => control.onChange(event.target.value)}
             onKeyDown={(event) => onKeyDown(event, control.index)}
@@ -182,12 +182,12 @@ export function GradeInputs({
                       type="button"
                       disabled={disabled || control.disabled}
                       aria-label={t('input.choices', { label: control.label, name })}
-                      className="absolute inset-y-0 left-0 flex w-8 items-center justify-center rounded-l-md text-muted-foreground hover:text-foreground disabled:opacity-50"
+                      className="absolute inset-y-0 right-0 flex w-8 items-center justify-center rounded-r-md text-muted-foreground hover:text-foreground disabled:opacity-50"
                     >
                       <ChevronDownIcon aria-hidden className="size-4" />
                     </button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start">
+                  <DropdownMenuContent align="end">
                     <DropdownMenuRadioGroup value={control.value} onValueChange={control.onChange}>
                       {options.map((option) => (
                         <DropdownMenuRadioItem key={option} value={option} className="tabular-nums">
