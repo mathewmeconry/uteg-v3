@@ -1,7 +1,14 @@
+import { ChevronDownIcon } from 'lucide-react';
 import { useId, useRef, type KeyboardEvent, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Input } from '~/components/ui/input';
-import { ToggleGroup, ToggleGroupItem } from '~/components/ui/toggle-group';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from '~/components/ui/dropdown-menu';
 import { formatEntered, type EvaluatedFields, type GradeFields } from '~/lib/domain/gradeInput';
 import { cn } from '~/lib/utils';
 import type { InputRule } from '~/modules/types';
@@ -142,7 +149,8 @@ export function GradeInputs({
                 ? 'h-20 px-0 text-center text-5xl font-bold md:text-5xl'
                 : cn('h-9 text-right text-base md:text-base', compact ? 'w-18 px-2' : 'w-24'),
               control.readOnly && 'bg-muted font-bold',
-              options.length > 0 && 'rounded-l-none',
+              // Room for the menu's button, the value as wide as in the others.
+              options.length > 0 && (compact ? 'w-24 pl-8' : 'w-30 pl-8'),
             )}
             onChange={(event) => control.onChange(event.target.value)}
             onKeyDown={(event) => onKeyDown(event, control.index)}
@@ -165,27 +173,30 @@ export function GradeInputs({
               {!large && ` ${name}`}
             </label>
             {options.length > 0 ? (
-              // The likely readings, the selected one in the field, which takes any other.
-              <div className="flex">
-                <ToggleGroup
-                  type="single"
-                  variant="outline"
-                  value={options.includes(control.value) ? control.value : ''}
-                  disabled={disabled || control.disabled}
-                  aria-label={t('input.choices', { label: control.label, name })}
-                  onValueChange={(value) => value && control.onChange(value)}
-                >
-                  {options.map((option) => (
-                    <ToggleGroupItem
-                      key={option}
-                      value={option}
-                      className="h-9 tabular-nums last:rounded-r-none"
-                    >
-                      {option}
-                    </ToggleGroupItem>
-                  ))}
-                </ToggleGroup>
+              // The likely values in a menu at the field, which takes any other.
+              <div className="relative">
                 {input}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      disabled={disabled || control.disabled}
+                      aria-label={t('input.choices', { label: control.label, name })}
+                      className="absolute inset-y-0 left-0 flex w-8 items-center justify-center rounded-l-md text-muted-foreground hover:text-foreground disabled:opacity-50"
+                    >
+                      <ChevronDownIcon aria-hidden className="size-4" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start">
+                    <DropdownMenuRadioGroup value={control.value} onValueChange={control.onChange}>
+                      {options.map((option) => (
+                        <DropdownMenuRadioItem key={option} value={option} className="tabular-nums">
+                          {option}
+                        </DropdownMenuRadioItem>
+                      ))}
+                    </DropdownMenuRadioGroup>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </div>
             ) : (
               input
