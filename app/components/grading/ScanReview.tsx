@@ -168,7 +168,8 @@ export function ScanReview({ result: { sheet, readings, images, scanned } }: { r
                 <img
                   src={urls[index]}
                   alt={t('grading.scannedImage', { name })}
-                  className="h-10 max-w-full rounded-sm bg-white"
+                  // On phones, its right edge over the last field's: the discard button's width in.
+                  className="h-10 max-w-full rounded-sm bg-white max-sm:mr-10 max-sm:pointer-coarse:mr-12"
                 />
               ) : (
                 <span />
