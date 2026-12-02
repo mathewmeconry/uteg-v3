@@ -42,7 +42,10 @@ export function GradeInputs({
   /** Missing values are only errors after trying to save. */
   showRequired?: boolean;
   disabled?: boolean;
-  /** Values to pick with one tap, for each attempt or the grade alone. */
+  /**
+   * Values to pick from a menu, for each attempt or the grade alone. Given, every field is wide
+   * enough for the menu's button, so that the fields of a list line up.
+   */
   choices?: number[][];
   firstInput?: RefObject<HTMLInputElement | null>;
   onChange: (fields: GradeFields) => void;
@@ -53,6 +56,7 @@ export function GradeInputs({
   const container = useRef<HTMLDivElement>(null);
   const count = fields.attempts.length;
   const isDirect = fields.final.trim() !== '';
+  const width = compact ? (choices ? 'w-24' : 'w-18') : choices ? 'w-30' : 'w-24';
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>, index: number) {
     if (event.key !== 'Enter') return;
@@ -111,7 +115,7 @@ export function GradeInputs({
         // A label that wraps must not push its field below the others in the same line.
         large ? 'items-stretch gap-4' : cn('items-start', compact ? 'gap-1' : 'gap-2'),
         // Attempts and the final grade stay next to each other, errors go below.
-        compact && count > 0 && !choices && 'w-57',
+        compact && count > 0 && (choices ? 'w-74' : 'w-57'),
       )}
     >
       {controls.map((control, position) => {
@@ -147,10 +151,10 @@ export function GradeInputs({
               'tabular-nums',
               large
                 ? 'h-20 px-0 text-center text-5xl font-bold md:text-5xl'
-                : cn('h-9 text-right text-base md:text-base', compact ? 'w-18 px-2' : 'w-24'),
+                : cn('h-9 text-right text-base md:text-base', width, compact && 'px-2'),
               control.readOnly && 'bg-muted font-bold',
-              // Room for the menu's button, the value as wide as in the others.
-              options.length > 0 && (compact ? 'w-24 pr-8' : 'w-30 pr-8'),
+              // Room for the menu's button.
+              options.length > 0 && 'pr-8',
             )}
             onChange={(event) => control.onChange(event.target.value)}
             onKeyDown={(event) => onKeyDown(event, control.index)}
@@ -202,10 +206,7 @@ export function GradeInputs({
               input
             )}
             {!large && error && (
-              <p
-                id={errorId}
-                className={cn('text-xs font-medium text-destructive', compact ? 'w-18' : 'w-24')}
-              >
+              <p id={errorId} className={cn('text-xs font-medium text-destructive', width)}>
                 {t(`input.errors.${error}`)}
               </p>
             )}

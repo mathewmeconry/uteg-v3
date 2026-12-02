@@ -137,7 +137,7 @@ export function ScanReview({ result: { sheet, readings, images, scanned } }: { r
           // Each value read with what else it may say, in the place of its field: the grade alone
           // comes after the attempts' fields.
           const choices = !isUnsure
-            ? undefined
+            ? []
             : reading.attempts
               ? reading.attempts.map((value, field) => [value, ...reading.alternatives[field]])
               : [...fields.attempts.map(() => []), [reading.value!, ...reading.alternatives[0]]];
