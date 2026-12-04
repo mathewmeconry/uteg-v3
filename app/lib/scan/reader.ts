@@ -69,7 +69,7 @@ export function readStrip(reader: Reader, strip: { width: number; data: Float32A
   }
   for (const [index, layer] of reader.entries()) {
     features = convolve(features, layer);
-    // ReLU after all but the last.
+    // ReLU, except on the last layer: it gives the logits.
     if (index < reader.length - 1) {
       for (let i = 0; i < features.data.length; i++)
         features.data[i] = Math.max(features.data[i], 0);
