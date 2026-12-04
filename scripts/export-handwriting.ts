@@ -1,6 +1,6 @@
 /**
- * Writes the kept handwriting of judging sheets in the form `pnpm train:digits --cells` reads:
- * a `<id>.pgm` for each cell and `labels.csv`. See HandwritingSample.
+ * Writes the kept handwriting of judging sheets in the form `pnpm export:strips` reads: a
+ * `<id>.pgm` for each cell and `labels.csv`. See HandwritingSample.
  *
  *   pnpm export:handwriting <folder> [--competition <id>]
  */

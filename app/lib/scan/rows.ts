@@ -1,8 +1,8 @@
 import jsQR from 'jsqr';
 import { aggregate } from '~/lib/domain/grade';
 import type { InputRule } from '~/modules/types';
-import type { DigitModel } from './digits';
 import { readGrade, type ReadGrade } from './grade';
+import type { Reader } from './reader';
 import type { Gray, ScannedCell } from './sheet';
 
 /** Attempts are written with two decimals, see PLAN.md. */
@@ -35,7 +35,7 @@ export function readQrCode({ width, height, data }: Gray) {
  * written final grade that matches the attempts makes the reading more likely.
  */
 export function readRow(
-  model: DigitModel,
+  model: Reader,
   cells: readonly ScannedCell[],
   { inputRule, precision }: { inputRule: InputRule; precision: number },
 ): ReadRow | null {

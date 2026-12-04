@@ -1,7 +1,7 @@
 /**
  * Turns folders of labelled cells, as `pnpm export:handwriting` writes them, into the strips a
  * model reads that takes the whole grade at once (see `strip`), for uteg-handwriting to train on.
- * Also says how many of the cells the digit model reads right, to compare with.
+ * Also says how many of the cells the app's reader reads right.
  *
  *   pnpm export:strips <out folder> <cell folder>...
  *
@@ -10,18 +10,16 @@
  */
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { loadModel, type StoredModel } from '../app/lib/scan/digits';
-import stored from '../app/lib/scan/digitModel.json';
 import { readGrade, segment, strip } from '../app/lib/scan/grade';
+import { HEIGHT, loadReader } from '../app/lib/scan/reader';
+import stored from '../app/lib/scan/readerModel.json';
 import type { Gray } from '../app/lib/scan/sheet';
-
-const HEIGHT = 32;
 
 const [out, ...folders] = process.argv.slice(2);
 if (!out || folders.length === 0) {
   throw new Error('Usage: pnpm export:strips <out folder> <cell folder>...');
 }
-const model = loadModel(stored as StoredModel);
+const model = loadReader(stored);
 
 for (const folder of folders) {
   const target = join(out, basename(folder));
@@ -55,9 +53,7 @@ for (const folder of folders) {
     digitCount += writeDigits(join(target, 'digits'), name, cell, grade);
   }
   writeFileSync(join(target, 'labels.csv'), labels.join(''));
-  process.stdout.write(
-    `${basename(folder)}: ${right}/${cells} read right by the digit model, ${digitCount} digits\n`,
-  );
+  process.stdout.write(`${basename(folder)}: ${right}/${cells} read right, ${digitCount} digits\n`);
 }
 
 function writePgm(path: string, width: number, height: number, pixels: Uint8Array) {
@@ -67,7 +63,7 @@ function writePgm(path: string, width: number, height: number, pixels: Uint8Arra
 /**
  * The cell's digits, each cut to its ink, as `<name>-<index>-<digit>.pgm`, so new grades can be
  * drawn in the writer's own hand. Only cells cut into as many pieces as the grade has digits, or
- * one more where a comma is, like the digit model's training.
+ * one more where a comma is.
  */
 function writeDigits(target: string, name: string, cell: Gray, grade: string) {
   const digitLabels = grade.replace(/\D/g, '').split('').map(Number);

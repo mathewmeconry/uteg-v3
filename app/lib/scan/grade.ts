@@ -1,82 +1,42 @@
-import { classify, GLYPH_SIZE, SEPARATOR, STRUCK, type DigitModel, type Shape } from './digits';
 import { BELOW_LINE, CROP_SCALE, inkMask, type Gray } from './sheet';
+import { decodeTexts, gradeOf, HEIGHT, readStrip, type Reader } from './reader';
 
 /** In thousandths, with the next likely values. Confidence is the probability of the reading. */
 export type ReadGrade = { value: number; confidence: number; alternatives: number[] };
 
 type Blob = { minX: number; maxX: number; minY: number; maxY: number; pixels: number[] };
 
-/** Digits fill this many pixels of a glyph's longer side, as in MNIST. */
-const GLYPH_BOX = 20;
-/** How much a missing decimal point counts against a reading, as in "935" for 9.35. */
-const MISSING_POINT = Math.log(0.2);
-const ALL_DIGITS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
-
-/** How much taking two neighbouring pieces as one digit counts against a reading. */
-const MERGED = 0.5;
-/** What a reading behind crossed out pieces counts at most: well below SURE. */
-const CORRECTED = 0.5;
 /** Pixels from the edge of a cell where table lines are: 1.5pt at the 4 pixels per point of findPage. */
 const EDGE = 6;
 /** Pixels a line may wander off straight over the width of a cell. */
 const LINE_BAND = 2;
 
-/** The grade written in a cell, or null when nothing readable is in it. */
-export function readGrade(model: DigitModel, cell: Gray, precision: number): ReadGrade | null {
-  const { ink, width, digits, point } = segment(cell);
-  const pointX = point && centreX([point]);
-  const shapeOf = shapes(digits);
-  const classified = new Map<Blob[], Float32Array>();
-  const probabilities = (group: Blob[]) => {
-    if (!classified.has(group)) {
-      classified.set(group, classify(model, toGlyph(ink, width, group), shapeOf(group)));
-    }
-    return classified.get(group)!;
-  };
-  const read = (groups: Blob[][]) =>
-    decodeGrade(
-      groups.map(probabilities),
-      pointX === null ? null : groups.filter((group) => centreX(group) < pointX).length,
-      precision,
-    );
-  // Strokes of one digit can lie apart, like the bar of a 5. If they read better as one, they are,
-  // but never across the point.
-  const merged = digits.slice(1).map((_, index) => {
-    const [left, right] = [digits[index], digits[index + 1]];
-    if (pointX !== null && centreX(left) < pointX && pointX < centreX(right)) return null;
-    const reading = read(digits.toSpliced(index, 2, [...left, ...right]));
-    return reading && { ...reading, confidence: reading.confidence * MERGED };
-  });
-  const readings = [read(digits), ...merged].filter((reading) => reading !== null);
-  if (readings.length === 0) return null;
-  return readings.reduce((best, reading) =>
-    reading.confidence > best.confidence ? reading : best,
-  );
-}
-
 /**
- * For each group of the pieces, how tall it is and how far down it starts, both relative to the
- * pieces' tallest. A decimal comma is short and low, which its stretched glyph no longer shows.
+ * The grade written in a cell, or null when nothing readable is in it. A grade is as likely as all
+ * the ways it may be written: "8.50", "8.5" and "850" are the same.
  */
-export function shapes(pieces: Blob[][]) {
-  const top = Math.min(...pieces.flat().map(({ minY }) => minY));
-  const tallest = Math.max(...pieces.map((group) => heightOf(group)));
-  return (group: Blob[]): Shape => [
-    heightOf(group) / tallest,
-    (Math.min(...group.map(({ minY }) => minY)) - top) / tallest,
-  ];
-}
-
-function heightOf(group: Blob[]) {
-  return (
-    Math.max(...group.map(({ maxY }) => maxY)) - Math.min(...group.map(({ minY }) => minY)) + 1
-  );
+export function readGrade(reader: Reader, cell: Gray, precision: number): ReadGrade | null {
+  const written = strip(cell, HEIGHT);
+  if (!written) return null;
+  const values = new Map<number, number>();
+  for (const { text, probability } of decodeTexts(readStrip(reader, written))) {
+    const value = gradeOf(text, precision);
+    if (value !== null) values.set(value, (values.get(value) ?? 0) + probability);
+  }
+  const ranked = [...values].toSorted(([, a], [, b]) => b - a);
+  if (ranked.length === 0) return null;
+  return {
+    value: ranked[0][0],
+    confidence: ranked[0][1],
+    alternatives: ranked.slice(1, 3).map(([value]) => value),
+  };
 }
 
 /**
  * The digits of a cell from left to right, each as the blobs it is made of, and the decimal point
- * if there is one: a small blob in the lower half of the digits. A comma is one of the digits, the
- * decoder tells it apart. They are in the cell's ink with the slant undone, which is `width` wide.
+ * if there is one: a small blob in the lower half of the digits. A comma is one of the digits.
+ * They are in the cell's ink with the slant undone, which is `width` wide. For training, where the
+ * single digits of labelled cells are cut out.
  */
 export function segment(cell: Gray): {
   ink: Uint8Array;
@@ -175,7 +135,7 @@ const SLANT_STEPS = 16;
 /**
  * The strokes' ink with their slant undone, and its width. The slant is the one that, undone,
  * leaves the sharpest columns of ink. Digits that lean into each other's columns come apart, and
- * look like the upright ones of MNIST.
+ * look like upright writing.
  */
 function upright(strokes: Blob[], width: number) {
   const height = Math.max(...strokes.map((blob) => blob.maxY)) + 1;
@@ -255,91 +215,6 @@ function blobOf(pixels: number[], width: number): Blob {
     blob.maxY = Math.max(blob.maxY, y);
   }
   return blob;
-}
-
-/**
- * The most likely grade for the digits' probabilities: up to 10, with at most `precision`
- * decimals. A missing point is allowed, it only makes a reading less likely. Judges correct a
- * grade by crossing it out or scribbling over it, and writing the new one after it: the pieces
- * before the grade may be crossed out, with the comma of the old grade among them.
- */
-export function decodeGrade(
-  probabilities: Float32Array[],
-  pointAfter: number | null,
-  precision: number,
-): ReadGrade | null {
-  const struck = probabilities.map((piece) =>
-    Math.log(Math.max(piece[STRUCK] + piece[SEPARATOR], 1e-6)),
-  );
-  const readings = probabilities.flatMap((_, first) => {
-    // The point is the new grade's: what comes after it is never crossed out.
-    if (pointAfter !== null && pointAfter <= first) return [];
-    const crossed = struck.slice(0, first).reduce((sum, log) => sum + log, 0);
-    const after = pointAfter === null ? null : pointAfter - first;
-    return readingsOf(probabilities.slice(first), after, precision).map((reading) => ({
-      ...reading,
-      score: reading.score + crossed,
-      corrected: first > 0,
-    }));
-  });
-  if (readings.length === 0) return null;
-  const values = [
-    ...new Set(
-      readings
-        // A "10.0" without its point scores as "1.00", which is far less likely as a grade.
-        .toSorted((a, b) => b.score - a.score || b.whole - a.whole)
-        .map(({ digits, whole }) => {
-          const decimals = digits.slice(whole).join('').padEnd(3, '0');
-          return Number(digits.slice(0, whole).join('')) * 1000 + Number(decimals);
-        }),
-    ),
-  ];
-  const best = readings.reduce((top, reading) => (reading.score > top.score ? reading : top));
-  // A correction is for a person to check: never sure, however clearly it reads.
-  const confidence = Math.exp(best.score) * (best.corrected ? CORRECTED : 1);
-  return { value: values[0], confidence, alternatives: values.slice(1, 3) };
-}
-
-/** The readings of the pieces with their scores, the best of each layout and the next ones. */
-function readingsOf(probabilities: Float32Array[], pointAfter: number | null, precision: number) {
-  const all = probabilities.map((digit) => Array.from(digit, (p) => Math.log(Math.max(p, 1e-6))));
-  // Without a point, the piece after the first digit, or after a 10, may be a decimal comma.
-  const layouts =
-    pointAfter !== null
-      ? [{ logs: all, whole: pointAfter, separator: 0 }]
-      : [
-          ...[1, 2].map((whole) => ({ logs: all, whole, separator: null })),
-          ...[1, 2]
-            .filter((whole) => whole < all.length - 1)
-            .map((whole) => ({
-              logs: all.toSpliced(whole, 1),
-              whole,
-              separator: all[whole][SEPARATOR],
-            })),
-        ];
-  const readings: { digits: number[]; whole: number; score: number }[] = [];
-  for (const { logs, whole, separator } of layouts) {
-    const decimals = logs.length - whole;
-    if (whole < 1 || whole > 2 || decimals < 0 || decimals > precision) continue;
-    // 10 is the only grade with two digits before the point, and nothing after it.
-    const allowed = (index: number) => (whole === 2 ? [index === 0 ? 1 : 0] : ALL_DIGITS);
-    const penalty = separator ?? (decimals > 0 ? MISSING_POINT : 0);
-    const ranked = logs.map((log, index) => allowed(index).toSorted((a, b) => log[b] - log[a]));
-    const best = ranked.map((digits) => digits[0]);
-    const score = best.reduce((sum, digit, index) => sum + logs[index][digit], penalty);
-    readings.push({ digits: best, whole, score });
-    // The next likely readings differ in one digit.
-    for (const [index, digits] of ranked.entries()) {
-      if (digits.length < 2) continue;
-      const next = digits[1];
-      readings.push({
-        digits: best.with(index, next),
-        whole,
-        score: score - logs[index][best[index]] + logs[index][next],
-      });
-    }
-  }
-  return readings;
 }
 
 /**
@@ -433,74 +308,6 @@ function centreX(group: Blob[]) {
   return (
     (Math.min(...group.map(({ minX }) => minX)) + Math.max(...group.map(({ maxX }) => maxX))) / 2
   );
-}
-
-/** All ink of an image as one glyph, for training. */
-export function glyphOf(ink: ArrayLike<number>, width: number) {
-  const blob: Blob = { minX: width, maxX: -1, minY: Infinity, maxY: -1, pixels: [] };
-  for (let index = 0; index < ink.length; index++) {
-    if (ink[index] === 0) continue;
-    const x = index % width;
-    const y = (index - x) / width;
-    blob.pixels.push(index);
-    blob.minX = Math.min(blob.minX, x);
-    blob.maxX = Math.max(blob.maxX, x);
-    blob.minY = Math.min(blob.minY, y);
-    blob.maxY = Math.max(blob.maxY, y);
-  }
-  if (blob.pixels.length === 0) return new Float32Array(GLYPH_SIZE * GLYPH_SIZE);
-  return toGlyph(ink, width, [blob]);
-}
-
-/**
- * The blobs as an MNIST glyph: scaled so the longer side is 20 pixels and placed with its centre
- * of mass in the middle of 28×28.
- */
-function toGlyph(ink: ArrayLike<number>, width: number, group: Blob[]) {
-  const minX = Math.min(...group.map((blob) => blob.minX));
-  const maxX = Math.max(...group.map((blob) => blob.maxX));
-  const minY = Math.min(...group.map((blob) => blob.minY));
-  const maxY = Math.max(...group.map((blob) => blob.maxY));
-  const boxWidth = maxX - minX + 1;
-  const boxHeight = maxY - minY + 1;
-  const own = new Float32Array(boxWidth * boxHeight);
-  for (const blob of group) {
-    for (const index of blob.pixels) {
-      const x = index % width;
-      const y = (index - x) / width;
-      own[(y - minY) * boxWidth + x - minX] = ink[index];
-    }
-  }
-
-  const scale = GLYPH_BOX / Math.max(boxWidth, boxHeight);
-  const scaledWidth = Math.max(1, Math.round(boxWidth * scale));
-  const scaledHeight = Math.max(1, Math.round(boxHeight * scale));
-  const scaled = resample(own, boxWidth, boxHeight, scale, scaledWidth, scaledHeight);
-
-  let mass = 0;
-  let massX = 0;
-  let massY = 0;
-  for (let y = 0; y < scaledHeight; y++) {
-    for (let x = 0; x < scaledWidth; x++) {
-      const value = scaled[y * scaledWidth + x];
-      mass += value;
-      massX += value * x;
-      massY += value * y;
-    }
-  }
-  const offsetX = Math.round(GLYPH_SIZE / 2 - massX / Math.max(mass, 1e-6) - 0.5);
-  const offsetY = Math.round(GLYPH_SIZE / 2 - massY / Math.max(mass, 1e-6) - 0.5);
-  const glyph = new Float32Array(GLYPH_SIZE * GLYPH_SIZE);
-  for (let y = 0; y < scaledHeight; y++) {
-    for (let x = 0; x < scaledWidth; x++) {
-      const gx = x + offsetX;
-      const gy = y + offsetY;
-      if (gx < 0 || gy < 0 || gx >= GLYPH_SIZE || gy >= GLYPH_SIZE) continue;
-      glyph[gy * GLYPH_SIZE + gx] = scaled[y * scaledWidth + x];
-    }
-  }
-  const max = Math.max(...glyph);
-  return max > 0 ? glyph.map((value) => value / max) : glyph;
 }
 
 /** Of the digits' height, how much a strip has above them and below, where commas reach. */

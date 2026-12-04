@@ -5,8 +5,8 @@
  */
 import type { SavedGrade } from '~/lib/gradeRequests';
 import type { InputRule, Sex } from '~/modules/types';
-import stored from './digitModel.json';
-import { loadModel } from './digits';
+import { loadReader } from './reader';
+import stored from './readerModel.json';
 import { readQrCode, readRow, type ReadRow } from './rows';
 import { findPage, inkMask, type Gray } from './sheet';
 
@@ -46,7 +46,7 @@ export type ScanResult =
       scanned: { row: number; id: string }[];
     };
 
-const model = loadModel(stored);
+const model = loadReader(stored);
 // The worker's own scope. Its messages work like the other side's, typed with the DOM types.
 const scope = self as unknown as Worker;
 
