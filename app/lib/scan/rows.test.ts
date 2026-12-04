@@ -1,11 +1,11 @@
 import QRCode from 'qrcode';
 import { describe, expect, it } from 'vitest';
-import stored from './digitModel.json';
-import { loadModel } from './digits';
+import { loadReader } from './reader';
+import stored from './readerModel.json';
 import { readQrCode, readRow } from './rows';
 import type { Gray, ScannedCell } from './sheet';
 
-const model = loadModel(stored);
+const model = loadReader(stored);
 
 type Box = [x: number, y: number, width: number, height: number];
 

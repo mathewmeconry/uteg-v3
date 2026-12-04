@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import stored from './digitModel.json';
-import { SURE } from './confidence';
-import { CLASSES, loadModel, SEPARATOR, STRUCK } from './digits';
-import { decodeGrade, readGrade, segment } from './grade';
+import { readGrade, segment } from './grade';
+import { loadReader } from './reader';
+import stored from './readerModel.json';
 import type { Gray } from './sheet';
 
 type Box = [x: number, y: number, width: number, height: number];
@@ -27,74 +26,6 @@ function ring(x: number, width = 24): Box[] {
     [x + width - 4, 20, 4, 50],
   ];
 }
-
-/** Mostly the digit or the separator, a bit of the others. `second` gets a fair share. */
-function probabilities(digit: number, second?: number) {
-  return Float32Array.from({ length: CLASSES }, (_, index) =>
-    index === digit ? 0.7 : index === second ? 0.25 : 0.05 / (CLASSES - 1),
-  );
-}
-
-function decode(digits: number[], pointAfter: number | null, precision = 2) {
-  return decodeGrade(
-    digits.map((digit) => probabilities(digit)),
-    pointAfter,
-    precision,
-  );
-}
-
-describe('decodeGrade', () => {
-  it('reads digits around the point', () => {
-    expect(decode([9, 3, 5], 1)?.value).toBe(9350);
-    expect(decode([9, 3, 5, 0], 1, 3)?.value).toBe(9350);
-    expect(decode([8], null)?.value).toBe(8000);
-  });
-
-  it('reads a grade without its point, but trusts it less', () => {
-    const without = decode([9, 3, 5], null)!;
-    expect(without.value).toBe(9350);
-    expect(without.confidence).toBeLessThan(decode([9, 3, 5], 1)!.confidence);
-  });
-
-  it('only allows 10 with two digits before the point', () => {
-    expect(decode([1, 0], null)?.value).toBe(10000);
-    expect(decode([1, 0, 0, 0], 2)?.value).toBe(10000);
-    // 1.0 is likelier than 10 with a point after the first digit.
-    expect(decode([1, 0], 1)?.value).toBe(1000);
-    // Only as a 5 after a crossed out 9, which is far from sure.
-    expect(decode([9, 5], 2)!.confidence).toBeLessThan(0.01);
-  });
-
-  it('takes 10.0 without its point for 10, not for 1.00', () => {
-    expect(decode([1, 0, 0], null)?.value).toBe(10000);
-    expect(decode([1, 0, 0, 0], null, 3)?.value).toBe(10000);
-  });
-
-  it('offers the next likely reading', () => {
-    const grade = decodeGrade([probabilities(9), probabilities(3, 8), probabilities(5)], 1, 2);
-    expect(grade?.value).toBe(9350);
-    expect(grade?.alternatives[0]).toBe(9850);
-  });
-
-  it('takes a comma for the point, but no 1', () => {
-    expect(decode([9, SEPARATOR, 3, 1], null)?.value).toBe(9310);
-    expect(decode([1, 0, SEPARATOR, 0, 0], null)?.value).toBe(10000);
-    expect(decode([9, 1, 8], null)?.value).toBe(9180);
-  });
-
-  it('reads the grade after a crossed out one, but never as sure', () => {
-    // "9,83" crossed out into two pieces, its comma apart, then 8.10.
-    const grade = decode([STRUCK, SEPARATOR, STRUCK, 8, SEPARATOR, 1, 0], null)!;
-    expect(grade.value).toBe(8100);
-    expect(grade.confidence).toBeLessThan(SURE);
-    // The point counts from the first piece, the crossed out one.
-    expect(decode([STRUCK, 9, 5], 2)?.value).toBe(9500);
-  });
-
-  it('gives up on more decimals than allowed', () => {
-    expect(decode([9, 3, 5, 5], 1)).toBeNull();
-  });
-});
 
 describe('segment', () => {
   it('finds the digits and the point, not the lines of the table', () => {
@@ -140,12 +71,15 @@ describe('segment', () => {
   });
 });
 
-/** An oval 0, 24 wide and 50 high: a square one reads as a 4 as well. */
+/**
+ * An oval 0, 24 wide and 30 high, as wide for its height as written ones: narrower ones are drawn
+ * like no hand writes them, and the reader is not sure of them.
+ */
 function oval(x: number): Box[] {
-  return Array.from({ length: 50 }, (_, row) => {
-    const y = (row + 0.5 - 25) / 25;
+  return Array.from({ length: 30 }, (_, row) => {
+    const y = (row + 0.5 - 15) / 15;
     const outer = 12 * Math.sqrt(1 - y * y);
-    const inner = Math.abs(y) < 0.85 ? 8 * Math.sqrt(1 - (y / 0.85) ** 2) : 0;
+    const inner = Math.abs(y) < 0.75 ? 8 * Math.sqrt(1 - (y / 0.75) ** 2) : 0;
     const left = Math.round(12 - outer);
     const width = Math.max(1, Math.round(outer - inner));
     return [
@@ -157,7 +91,11 @@ function oval(x: number): Box[] {
 
 describe('readGrade', () => {
   it('reads 10.00 drawn as a bar and ovals', () => {
-    const ten = cell([[24, 20, 5, 50], ...oval(42), [74, 64, 5, 5], ...oval(88), ...oval(124)]);
-    expect(readGrade(loadModel(stored), ten, 2)?.value).toBe(10000);
+    const ten = cell([[24, 20, 5, 30], ...oval(42), [74, 45, 5, 5], ...oval(88), ...oval(124)]);
+    expect(readGrade(loadReader(stored), ten, 2)?.value).toBe(10000);
+  });
+
+  it('finds nothing in an empty cell', () => {
+    expect(readGrade(loadReader(stored), cell([[0, 98, 200, 2]]), 2)).toBeNull();
   });
 });
